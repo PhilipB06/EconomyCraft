@@ -3,7 +3,9 @@ package com.reazip.economycraft;
 import com.google.gson.*;
 import com.google.gson.annotations.SerializedName;
 import com.mojang.logging.LogUtils;
+import com.reazip.economycraft.api.v1.Translator;
 import com.reazip.economycraft.util.EconomyPaths;
+import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 import org.jetbrains.annotations.Nullable;
 import org.slf4j.Logger;
@@ -23,6 +25,7 @@ public class EconomyConfig {
 
     public Economy economy = new Economy();
     public Display display = new Display();
+    public Language language = new Language();
     public Commands commands = new Commands();
     public Shop shop = new Shop();
     public Selling selling = new Selling();
@@ -55,6 +58,13 @@ public class EconomyConfig {
         public String currencyName = "";
         @SerializedName("scoreboard_enabled")
         public boolean scoreboardEnabled = true;
+    }
+
+    public static class Language {
+        @SerializedName("default_language")
+        public String defaultLanguage = "en_us";
+        @SerializedName("force_language")
+        public boolean forceLanguage = false;
     }
 
     public enum CurrencyPosition {
@@ -210,6 +220,8 @@ public class EconomyConfig {
     private static void fillMissingSections(EconomyConfig config) {
         if (config.economy == null) config.economy = new Economy();
         if (config.display == null) config.display = new Display();
+        if (config.language == null) config.language = new Language();
+        if (config.language.defaultLanguage == null) config.language.defaultLanguage = "en_us";
         if (config.commands == null) config.commands = new Commands();
         if (config.shop == null) config.shop = new Shop();
         if (config.selling == null) config.selling = new Selling();
@@ -236,28 +248,60 @@ public class EconomyConfig {
         return "";
     }
 
-    public static @Nullable String currencySymbolProblem(String symbol) {
-        if (symbol.length() > MAX_CURRENCY_SYMBOL_LENGTH) {
-            return "is longer than " + MAX_CURRENCY_SYMBOL_LENGTH + " characters";
+    public record TextProblem(String key, String english, Object... args) {
+        public Component describe(Translator t) {
+            return t.tr(key, args);
         }
-        String problem = textProblem(symbol);
+    }
+
+    public static @Nullable TextProblem currencySymbolIssue(String symbol) {
+        if (symbol.length() > MAX_CURRENCY_SYMBOL_LENGTH) {
+            return new TextProblem("economycraft.config.problem.too_long",
+                    "is longer than " + MAX_CURRENCY_SYMBOL_LENGTH + " characters", MAX_CURRENCY_SYMBOL_LENGTH);
+        }
+        TextProblem problem = textIssue(symbol);
         if (problem != null) return problem;
-        if (symbol.chars().anyMatch(Character::isDigit)) return "contains a digit";
-        if (EconomyCraft.isShortMoneySuffix(symbol)) return "clashes with the " + symbol + " amount shorthand";
+        if (symbol.chars().anyMatch(Character::isDigit)) {
+            return new TextProblem("economycraft.config.problem.digit", "contains a digit");
+        }
+        if (EconomyCraft.isShortMoneySuffix(symbol)) {
+            return new TextProblem("economycraft.config.problem.shorthand",
+                    "clashes with the " + symbol + " amount shorthand", symbol);
+        }
         return null;
+    }
+
+    public static @Nullable TextProblem currencyNameIssue(String name) {
+        if (name.length() > MAX_CURRENCY_NAME_LENGTH) {
+            return new TextProblem("economycraft.config.problem.too_long",
+                    "is longer than " + MAX_CURRENCY_NAME_LENGTH + " characters", MAX_CURRENCY_NAME_LENGTH);
+        }
+        return textIssue(name);
+    }
+
+    public static @Nullable TextProblem textIssue(String text) {
+        if (text.indexOf('§') >= 0) {
+            return new TextProblem("economycraft.config.problem.formatting_code", "contains a § formatting code");
+        }
+        if (text.chars().anyMatch(Character::isISOControl)) {
+            return new TextProblem("economycraft.config.problem.control_character", "contains a control character");
+        }
+        return null;
+    }
+
+    public static @Nullable String currencySymbolProblem(String symbol) {
+        TextProblem problem = currencySymbolIssue(symbol);
+        return problem == null ? null : problem.english();
     }
 
     public static @Nullable String currencyNameProblem(String name) {
-        if (name.length() > MAX_CURRENCY_NAME_LENGTH) {
-            return "is longer than " + MAX_CURRENCY_NAME_LENGTH + " characters";
-        }
-        return textProblem(name);
+        TextProblem problem = currencyNameIssue(name);
+        return problem == null ? null : problem.english();
     }
 
     public static @Nullable String textProblem(String text) {
-        if (text.indexOf('§') >= 0) return "contains a § formatting code";
-        if (text.chars().anyMatch(Character::isISOControl)) return "contains a control character";
-        return null;
+        TextProblem problem = textIssue(text);
+        return problem == null ? null : problem.english();
     }
 
     private static double clampRange(String fieldName, double value, double min, double max, String reason) {

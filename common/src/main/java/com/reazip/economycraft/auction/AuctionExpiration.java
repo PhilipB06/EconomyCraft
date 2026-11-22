@@ -3,6 +3,8 @@ package com.reazip.economycraft.auction;
 import com.reazip.economycraft.DeliveryManager;
 import com.reazip.economycraft.EconomyManager;
 import com.reazip.economycraft.util.ExpirationUtil;
+import com.reazip.economycraft.api.v1.Translations;
+import com.reazip.economycraft.api.v1.Translator;
 import net.minecraft.world.item.ItemStack;
 
 public final class AuctionExpiration {
@@ -32,10 +34,8 @@ public final class AuctionExpiration {
     }
 
     private static void notifyExpired(EconomyManager eco, AuctionListing listing, ItemStack stack) {
-        String itemName = stack.getHoverName().getString();
-        String message = "Your auction listing for " + stack.getCount() + "x " + itemName
-                + " expired; the item was returned to your deliveries.";
-        eco.getNotifications().notify(listing.seller, message);
+        eco.getNotifications().notifyTranslated(listing.seller, "economycraft.auction.notify.expired",
+                stack.getCount(), Translations.itemName(stack));
     }
 
     public static int clearAll(EconomyManager eco) {
@@ -60,9 +60,7 @@ public final class AuctionExpiration {
     }
 
     private static void notifyCleared(EconomyManager eco, AuctionListing listing, ItemStack stack) {
-        String itemName = stack.getHoverName().getString();
-        String message = "Your auction listing for " + stack.getCount() + "x " + itemName
-                + " was cleared by an admin; the item was returned to your deliveries.";
-        eco.getNotifications().notify(listing.seller, message);
+        eco.getNotifications().notifyTranslated(listing.seller, "economycraft.auction.notify.cleared",
+                stack.getCount(), Translations.itemName(stack));
     }
 }

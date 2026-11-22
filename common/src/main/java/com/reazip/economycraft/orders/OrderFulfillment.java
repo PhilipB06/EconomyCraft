@@ -11,6 +11,8 @@ import com.reazip.economycraft.util.ChatCompat;
 import com.reazip.economycraft.util.ExpirationUtil;
 import com.reazip.economycraft.util.MoneyMath;
 import com.reazip.economycraft.util.TransactionItems;
+import com.reazip.economycraft.api.v1.Translations;
+import com.reazip.economycraft.api.v1.Translator;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.ClickEvent;
 import net.minecraft.network.chat.Component;
@@ -196,10 +198,8 @@ public final class OrderFulfillment {
     }
 
     private static void notifyExpired(EconomyManager eco, OrderRequest order, long refund) {
-        String itemName = order.item.getHoverName().getString();
-        String message = "Your order for " + order.amount + "x " + itemName + " expired"
-                + (refund > 0 ? " and " + EconomyCraft.formatMoneyChat(refund) + " was refunded." : ".");
-        eco.getNotifications().notify(order.requester, message);
+        eco.getNotifications().notifyTranslated(order.requester, OrdersTexts.expiredKey(refund),
+                order.amount, Translations.itemName(order.item), EconomyCraft.formatMoneyChat(refund));
     }
 
     public static int clearAll(EconomyManager eco) {
@@ -222,10 +222,8 @@ public final class OrderFulfillment {
     }
 
     private static void notifyCleared(EconomyManager eco, OrderRequest order, long refund) {
-        String itemName = order.item.getHoverName().getString();
-        String message = "Your order for " + order.amount + "x " + itemName + " was cleared by an admin"
-                + (refund > 0 ? " and " + EconomyCraft.formatMoneyChat(refund) + " was refunded." : ".");
-        eco.getNotifications().notify(order.requester, message);
+        eco.getNotifications().notifyTranslated(order.requester, OrdersTexts.clearedKey(refund),
+                order.amount, Translations.itemName(order.item), EconomyCraft.formatMoneyChat(refund));
     }
 
     public static List<OrderRequest> findBetterOrders(EconomyManager eco, ItemStack proto, UUID seller, long serverUnitSell) {
@@ -273,19 +271,7 @@ public final class OrderFulfillment {
         ServerPlayer requesterPlayer = server.getPlayerList().getPlayer(requester);
         if (requesterPlayer == null) return;
 
-        String itemName = item.getHoverName().getString();
-        String prefix = amount + "x " + itemName + " of your request has been fulfilled: ";
-
-        ClickEvent ev = ChatCompat.runCommandEvent("/eco deliveries");
-        if (ev != null) {
-            requesterPlayer.sendSystemMessage(Component.literal(prefix)
-                    .withStyle(ChatFormatting.YELLOW)
-                    .append(Component.literal("[Claim]")
-                            .withStyle(s -> s.withUnderlined(true)
-                                    .withColor(ChatFormatting.GREEN)
-                                    .withClickEvent(ev))));
-        } else {
-            ChatCompat.sendRunCommandTellraw(requesterPlayer, prefix, "[Claim]", "/eco deliveries");
-        }
+        ChatCompat.sendClaimPrompt(requesterPlayer, Translations.of(requesterPlayer)
+                .tr("economycraft.orders.message.partly_fulfilled", amount, Translations.itemName(item)));
     }
 }

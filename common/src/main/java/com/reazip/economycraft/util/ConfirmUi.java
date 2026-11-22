@@ -1,5 +1,7 @@
 package com.reazip.economycraft.util;
 
+import com.reazip.economycraft.api.v1.Translations;
+import com.reazip.economycraft.api.v1.Translator;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
@@ -22,10 +24,16 @@ public final class ConfirmUi {
     private static final int SUBJECT_SLOT = MenuUiSupport.ROW_SUBJECT;
     private static final int CONFIRM_SLOT = MenuUiSupport.ROW_CONFIRM;
 
-    public static void open(ServerPlayer player, String title, ItemStack subject, String confirmLabel,
+    public static void open(ServerPlayer player, Component title, ItemStack subject, Component confirmLabel,
                             List<Component> lore, Consumer<ServerPlayer> onConfirm, Consumer<ServerPlayer> onCancel) {
         MenuUiSupport.openMenu(player, title, (id, inv) ->
                 new ConfirmMenu(id, inv, player, subject, confirmLabel, lore, onConfirm, onCancel));
+    }
+
+    @Deprecated
+    public static void open(ServerPlayer player, String title, ItemStack subject, String confirmLabel,
+                            List<Component> lore, Consumer<ServerPlayer> onConfirm, Consumer<ServerPlayer> onCancel) {
+        open(player, Component.literal(title), subject, Component.literal(confirmLabel), lore, onConfirm, onCancel);
     }
 
     private static class ConfirmMenu extends CompatMenu {
@@ -34,7 +42,7 @@ public final class ConfirmUi {
         private final Consumer<ServerPlayer> onCancel;
         private final SimpleContainer container = new SimpleContainer(9);
 
-        ConfirmMenu(int id, Inventory inv, ServerPlayer viewer, ItemStack subject, String confirmLabel,
+        ConfirmMenu(int id, Inventory inv, ServerPlayer viewer, ItemStack subject, Component confirmLabel,
                     List<Component> lore, Consumer<ServerPlayer> onConfirm, Consumer<ServerPlayer> onCancel) {
             super(MenuType.GENERIC_9x1, id);
             this.viewer = viewer;
@@ -48,7 +56,7 @@ public final class ConfirmUi {
             display.set(DataComponents.LORE, new ItemLore(lore));
             container.setItem(SUBJECT_SLOT, display);
 
-            container.setItem(CANCEL_SLOT, MenuUiSupport.cancelButton());
+            container.setItem(CANCEL_SLOT, MenuUiSupport.cancelButton(Translations.of(viewer)));
             MenuUiSupport.fillBackground(container);
 
             for (Slot slot : MenuUiSupport.confirmRowSlots(container)) {
@@ -65,13 +73,13 @@ public final class ConfirmUi {
             if (kind != ClickKind.PICKUP && kind != ClickKind.QUICK_MOVE) return true;
 
             if (slot == CONFIRM_SLOT) {
-                viewer.closeContainer();
+                MenuUiSupport.close(viewer);
                 onConfirm.accept(viewer);
                 return true;
             }
             if (slot == CANCEL_SLOT) {
                 EconomySounds.click(viewer);
-                viewer.closeContainer();
+                MenuUiSupport.close(viewer);
                 if (onCancel != null) onCancel.accept(viewer);
                 return true;
             }

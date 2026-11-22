@@ -1,5 +1,7 @@
 package com.reazip.economycraft.util;
 
+import com.reazip.economycraft.api.v1.Translations;
+import com.reazip.economycraft.api.v1.Translator;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.chat.Component;
@@ -17,7 +19,6 @@ import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Locale;
 import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 import java.util.function.Predicate;
@@ -34,12 +35,18 @@ public final class ItemPickerUi {
 
     public record Choice(ItemStack prototype, int heldCount) {}
 
-    public static void open(ServerPlayer player, String title, Source source, @Nullable Predicate<ItemStack> filter,
+    public static void open(ServerPlayer player, Component title, Source source, @Nullable Predicate<ItemStack> filter,
                             BiConsumer<ServerPlayer, Choice> onPick, Consumer<ServerPlayer> onCancel) {
         open(player, title, source, filter, null, 0, onPick, onCancel);
     }
 
-    private static void open(ServerPlayer player, String title, Source source, @Nullable Predicate<ItemStack> filter,
+    @Deprecated
+    public static void open(ServerPlayer player, String title, Source source, @Nullable Predicate<ItemStack> filter,
+                            BiConsumer<ServerPlayer, Choice> onPick, Consumer<ServerPlayer> onCancel) {
+        open(player, Component.literal(title), source, filter, null, 0, onPick, onCancel);
+    }
+
+    private static void open(ServerPlayer player, Component title, Source source, @Nullable Predicate<ItemStack> filter,
                              @Nullable String query, int page,
                              BiConsumer<ServerPlayer, Choice> onPick, Consumer<ServerPlayer> onCancel) {
         MenuUiSupport.openMenu(player, title, (id, inv) ->
@@ -47,13 +54,14 @@ public final class ItemPickerUi {
     }
 
     private static class PickerMenu extends CompatMenu {
-        private final String title;
+        private final Component title;
         private final Source source;
         @Nullable private final Predicate<ItemStack> filter;
         @Nullable private final String query;
         private final BiConsumer<ServerPlayer, Choice> onPick;
         private final Consumer<ServerPlayer> onCancel;
         private final ServerPlayer viewer;
+        private final Translator t;
         private final SimpleContainer container;
         private final List<Choice> choices;
         private final int rows;
@@ -61,14 +69,14 @@ public final class ItemPickerUi {
         private final int nav;
         private int page;
 
-        PickerMenu(int id, Inventory inv, ServerPlayer viewer, String title, Source source,
+        PickerMenu(int id, Inventory inv, ServerPlayer viewer, Component title, Source source,
                    @Nullable Predicate<ItemStack> filter, @Nullable String query, int page,
                    BiConsumer<ServerPlayer, Choice> onPick, Consumer<ServerPlayer> onCancel) {
             this(id, inv, viewer, title, source, filter, query, page, onPick, onCancel,
                     collect(viewer, source, filter, query));
         }
 
-        private PickerMenu(int id, Inventory inv, ServerPlayer viewer, String title, Source source,
+        private PickerMenu(int id, Inventory inv, ServerPlayer viewer, Component title, Source source,
                            @Nullable Predicate<ItemStack> filter, @Nullable String query, int page,
                            BiConsumer<ServerPlayer, Choice> onPick, Consumer<ServerPlayer> onCancel,
                            List<Choice> resolved) {
@@ -80,6 +88,7 @@ public final class ItemPickerUi {
             this.onPick = onPick;
             this.onCancel = onCancel;
             this.viewer = viewer;
+            this.t = Translations.of(viewer);
             this.choices = resolved;
             this.rows = MenuUiSupport.requiredRows(resolved.size());
             this.gridSlots = (rows - 1) * 9;
@@ -99,19 +108,19 @@ public final class ItemPickerUi {
         private static List<Choice> collect(ServerPlayer player, Source source, @Nullable Predicate<ItemStack> filter,
                                             @Nullable String query) {
             List<Choice> out = new ArrayList<>();
+            ItemSearch search = ItemSearch.of(query, player);
             Inventory inv = player.getInventory();
             for (int i = 0; i < Inventory.INVENTORY_SIZE; i++) {
-                addChoice(out, inv.getItem(i), filter, query);
+                addChoice(out, inv.getItem(i), filter, search);
             }
-            addChoice(out, player.getOffhandItem(), filter, query);
+            addChoice(out, player.getOffhandItem(), filter, search);
 
             if (source == Source.INVENTORY_AND_ALL && query != null && !query.isBlank()) {
-                String needle = query.trim().toLowerCase(Locale.ROOT);
                 for (Item item : ItemsCompat.allItems()) {
                     if (out.size() >= MAX_SEARCH_RESULTS) break;
                     ItemStack stack = new ItemStack(item);
                     if (filter != null && !filter.test(stack)) continue;
-                    if (!stack.getHoverName().getString().toLowerCase(Locale.ROOT).contains(needle)) continue;
+                    if (!search.matches(stack)) continue;
                     if (indexOf(out, stack) >= 0) continue;
                     out.add(new Choice(stack, 0));
                 }
@@ -120,10 +129,10 @@ public final class ItemPickerUi {
         }
 
         private static void addChoice(List<Choice> out, ItemStack stack, @Nullable Predicate<ItemStack> filter,
-                                      @Nullable String query) {
+                                      ItemSearch search) {
             if (stack.isEmpty()) return;
             if (filter != null && !filter.test(stack)) return;
-            if (!MenuUiSupport.matchesSearch(stack, query)) return;
+            if (!search.matches(stack)) return;
 
             ItemStack prototype = stack.copyWithCount(1);
             int existing = indexOf(out, prototype);
@@ -159,40 +168,40 @@ public final class ItemPickerUi {
                 ItemStack display = choice.prototype().copy();
                 List<Component> lore = new ArrayList<>();
                 if (choice.heldCount() > 0) {
-                    lore.add(MenuUiSupport.labeledValue("You have", String.valueOf(choice.heldCount()),
+                    lore.add(MenuUiSupport.labeledValue(t, t.tr("economycraft.picker.item.you_have"), String.valueOf(choice.heldCount()),
                             MenuUiSupport.LABEL_PRIMARY_COLOR));
                 }
-                lore.add(MenuUiSupport.labeledValue("Click", "Choose this item", MenuUiSupport.LABEL_SECONDARY_COLOR));
+                lore.add(MenuUiSupport.labeledValue(t, t.tr("economycraft.common.click"), t.tr("economycraft.picker.item.choose"), MenuUiSupport.LABEL_SECONDARY_COLOR));
                 display.set(DataComponents.LORE, new ItemLore(lore));
                 container.setItem(i, display);
             }
 
             if (choices.isEmpty()) {
                 container.setItem(Math.min(4, gridSlots - 1), MenuUiSupport.button(Items.BOOK,
-                        searching() ? "No matches" : "Nothing to pick", ChatFormatting.YELLOW,
+                        searching() ? t.tr("economycraft.common.search.no_matches") : t.tr("economycraft.picker.item.empty.name"), ChatFormatting.YELLOW,
                         MenuUiSupport.hint(searching()
-                                ? "Nothing matched \"" + query + "\""
-                                : "Put items in your inventory first")));
+                                ? t.tr("economycraft.common.search.nothing_matched", query)
+                                : t.tr("economycraft.picker.item.empty.desc"))));
             }
 
-            container.setItem(nav, MenuUiSupport.backButton());
+            container.setItem(nav, MenuUiSupport.backButton(t));
 
-            if (page > 0) container.setItem(nav + 3, MenuUiSupport.prevPageButton());
-            container.setItem(nav + 4, MenuUiSupport.pageIndicator(page, totalPages));
-            if (start + gridSlots < choices.size()) container.setItem(nav + 5, MenuUiSupport.nextPageButton());
+            if (page > 0) container.setItem(nav + 3, MenuUiSupport.prevPageButton(t));
+            container.setItem(nav + 4, MenuUiSupport.pageIndicator(t, page, totalPages));
+            if (start + gridSlots < choices.size()) container.setItem(nav + 5, MenuUiSupport.nextPageButton(t));
 
-            container.setItem(nav + 1, MenuUiSupport.button(Items.BOOK, "How this works", ChatFormatting.YELLOW,
-                    MenuUiSupport.hint("Click any item above to choose it."),
+            container.setItem(nav + 1, MenuUiSupport.button(Items.BOOK, t.tr("economycraft.picker.item.help.name"), ChatFormatting.YELLOW,
+                    MenuUiSupport.hint(t.tr("economycraft.picker.item.help.click")),
                     MenuUiSupport.hint(source == Source.INVENTORY_AND_ALL
-                            ? "Search to find items you don't own."
-                            : "Only items you are carrying are shown.")));
+                            ? t.tr("economycraft.picker.item.help.search_all")
+                            : t.tr("economycraft.picker.item.help.inventory_only"))));
 
             container.setItem(nav + 8, searching()
-                    ? MenuUiSupport.clearSearchButton(query)
-                    : MenuUiSupport.button(Items.COMPASS, "Search", ChatFormatting.GREEN,
+                    ? MenuUiSupport.clearSearchButton(t, query)
+                    : MenuUiSupport.button(Items.COMPASS, t.tr("economycraft.common.button.search"), ChatFormatting.GREEN,
                             MenuUiSupport.hint(source == Source.INVENTORY_AND_ALL
-                                    ? "Search every item in the game"
-                                    : "Search your inventory")));
+                                    ? t.tr("economycraft.picker.item.search.all")
+                                    : t.tr("economycraft.picker.item.search.inventory"))));
 
             MenuUiSupport.fillFooter(container);
         }
@@ -206,7 +215,7 @@ public final class ItemPickerUi {
                 int index = page * gridSlots + slot;
                 if (index < choices.size()) {
                     EconomySounds.click(viewer);
-                    viewer.closeContainer();
+                    MenuUiSupport.close(viewer);
                     onPick.accept(viewer, choices.get(index));
                 }
                 return true;
@@ -214,7 +223,7 @@ public final class ItemPickerUi {
 
             if (slot == nav) {
                 EconomySounds.click(viewer);
-                viewer.closeContainer();
+                MenuUiSupport.close(viewer);
                 if (onCancel != null) onCancel.accept(viewer);
                 return true;
             }
@@ -235,7 +244,7 @@ public final class ItemPickerUi {
                 if (searching()) {
                     open(viewer, title, source, filter, null, 0, onPick, onCancel);
                 } else {
-                    TextInputUi.openSearch(viewer, "Search items",
+                    TextInputUi.openSearch(viewer, t.tr("economycraft.picker.item.search.title"),
                             (p, q) -> open(p, title, source, filter, q, 0, onPick, onCancel));
                 }
                 return true;

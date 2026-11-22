@@ -6,9 +6,14 @@ import com.reazip.economycraft.auction.AuctionExpiration;
 import com.reazip.economycraft.orders.OrderFulfillment;
 import com.reazip.economycraft.util.AsyncFileWriter;
 import com.reazip.economycraft.api.v1.EconomyCraftApiBootstrap;
+import com.reazip.economycraft.api.v1.Translations;
+import com.reazip.economycraft.api.v1.TranslationsBootstrap;
+import com.reazip.economycraft.api.v1.Translator;
 import com.reazip.economycraft.util.ChatCompat;
 import com.reazip.economycraft.util.EconomyPaths;
 import com.reazip.economycraft.util.IdentityCompat;
+import com.reazip.economycraft.util.LocalizedItemNames;
+import com.reazip.economycraft.util.MenuUiSupport;
 import com.reazip.economycraft.util.ProfileCompat;
 import net.minecraft.ChatFormatting;
 import net.minecraft.commands.CommandBuildContext;
@@ -38,10 +43,13 @@ public final class EconomyCraft {
         if (EconomyCraftApiBootstrap.INITIALIZED == null) {
             throw new IllegalStateException("EconomyCraft API bootstrap failed");
         }
+        TranslationsBootstrap.registerCore();
     }
 
     public static void onServerStarting(MinecraftServer server) {
         EconomyConfig.load(server);
+        TranslationsBootstrap.load(server);
+        LocalizedItemNames.configure(server);
         WebhookConfig.load(server);
     }
 
@@ -54,6 +62,7 @@ public final class EconomyCraft {
             manager.deactivate();
             manager.save();
         }
+        LocalizedItemNames.clear();
         AsyncFileWriter.flush();
     }
 
@@ -63,6 +72,7 @@ public final class EconomyCraft {
     }
 
     public static void onServerTick(MinecraftServer server) {
+        MenuUiSupport.flushPendingCloses();
         if (server.getTickCount() % EXPIRATION_CHECK_INTERVAL_TICKS != 0) return;
 
         EconomyManager eco = getManager(server);
@@ -97,30 +107,19 @@ public final class EconomyCraft {
 
             eco.markActive(player.getUUID());
             eco.getNotifications().sendPending(player);
+            LocalizedItemNames.prefetch(player);
 
             if (eco.getDeliveries().hasDeliveries(player.getUUID())) {
-                sendPrompt(player, "You have unclaimed items: ", "[Claim]", "/eco deliveries");
+                ChatCompat.sendClaimPrompt(player, Translations.of(player).tr("economycraft.join.unclaimed"));
             }
 
             if (EconomyPaths.hasSharedFolder(server)) {
-                sendPrompt(player, "Found an older EconomyCraft setup. ", "[Import]", "/eco import");
+                Translator t = Translations.of(player);
+                ChatCompat.sendCommandPrompt(player, t.tr("economycraft.join.import_found"),
+                        t.tr("economycraft.join.import_label"), "/eco import");
             }
         } catch (Exception e) {
             LOGGER.error("[EconomyCraft] Failed to set up {} on join", player.getName().getString(), e);
-        }
-    }
-
-    private static void sendPrompt(ServerPlayer player, String text, String label, String command) {
-        ClickEvent ev = ChatCompat.runCommandEvent(command);
-
-        if (ev != null) {
-            Component msg = Component.literal(text)
-                    .withStyle(ChatFormatting.YELLOW)
-                    .append(Component.literal(label)
-                            .withStyle(s -> s.withUnderlined(true).withColor(ChatFormatting.GREEN).withClickEvent(ev)));
-            player.sendSystemMessage(msg);
-        } else {
-            ChatCompat.sendRunCommandTellraw(player, text, label, command);
         }
     }
 
@@ -149,6 +148,8 @@ public final class EconomyCraft {
             lastServer = null;
 
             EconomyConfig.load(server);
+            TranslationsBootstrap.load(server);
+            LocalizedItemNames.configure(server);
             WebhookConfig.load(server);
             getManager(server);
         }

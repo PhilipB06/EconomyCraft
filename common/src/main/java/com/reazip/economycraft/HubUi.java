@@ -1,6 +1,8 @@
 package com.reazip.economycraft;
 
 import com.reazip.economycraft.admin.AdminUi;
+import com.reazip.economycraft.api.v1.Translations;
+import com.reazip.economycraft.api.v1.Translator;
 import com.reazip.economycraft.auction.AuctionUi;
 import com.reazip.economycraft.orders.OrdersUi;
 import com.reazip.economycraft.sell.SellUi;
@@ -30,7 +32,6 @@ import net.minecraft.world.item.component.ItemLore;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Locale;
 
 public final class HubUi {
     private HubUi() {}
@@ -56,37 +57,38 @@ public final class HubUi {
             MenuUiSupport.denyPermission(player);
             return;
         }
-        MenuUiSupport.openMenu(player, "EconomyCraft", (id, inv) -> new HubMenu(id, inv, player));
+        MenuUiSupport.openMenu(player, Translations.of(player).tr("economycraft.hub.title"), (id, inv) -> new HubMenu(id, inv, player));
     }
 
     public static void openLeaderboards(ServerPlayer player) {
-        MenuUiSupport.openMenu(player, "Leaderboards", (id, inv) -> new LeaderboardsMenu(id, inv, player));
+        MenuUiSupport.openMenu(player, Translations.of(player).tr("economycraft.leaderboard.title"), (id, inv) -> new LeaderboardsMenu(id, inv, player));
     }
 
     public static void openTop(ServerPlayer player, LeaderboardCategory category) {
-        MenuUiSupport.openMenu(player, category.title(), (id, inv) -> new TopMenu(id, inv, player, category));
+        MenuUiSupport.openMenu(player, category.title(Translations.of(player)), (id, inv) -> new TopMenu(id, inv, player, category));
     }
 
     private static void startPay(ServerPlayer player) {
         EconomyManager eco = EconomyCraft.getManager(player.level().getServer());
-        PlayerPickerUi.open(player, "Pay who?", false,
+        Translator t = Translations.of(player);
+        PlayerPickerUi.open(player, t.tr("economycraft.hub.pay.pick_title"), false,
                 (picker, target) -> {
                     long balance = eco.getBalance(picker.getUUID(), true);
                     if (balance <= 0) {
                         EconomySounds.failure(picker);
-                        picker.sendSystemMessage(MenuUiSupport.line("You have no money to send.", ChatFormatting.RED));
+                        picker.sendSystemMessage(MenuUiSupport.line(t.tr("economycraft.hub.pay.no_money"), ChatFormatting.RED));
                         open(picker);
                         return;
                     }
-                    ItemStack subject = MenuUiSupport.createBalanceItem(eco, target.id(), null, target.name());
-                    NumberInputUi.openMoney(picker, "Pay " + target.name(), subject, "Amount",
+                    ItemStack subject = MenuUiSupport.createBalanceItem(t, eco, target.id(), null, target.name());
+                    NumberInputUi.openMoney(picker, t.tr("economycraft.hub.pay.title", target.name()), subject, t.tr("economycraft.common.amount"),
                             Math.min(100, balance), 1, balance,
-                            "Confirm and pay",
+                            t.tr("economycraft.hub.pay.confirm"),
                             amount -> List.of(
-                                    MenuUiSupport.labeledValue("Sending", EconomyCraft.formatMoney(amount),
+                                    MenuUiSupport.labeledValue(t, t.tr("economycraft.hub.pay.sending"), EconomyCraft.formatMoney(amount),
                                             MenuUiSupport.LABEL_PRIMARY_COLOR),
-                                    MenuUiSupport.labeledValue("To", target.name(), MenuUiSupport.LABEL_PRIMARY_COLOR),
-                                    MenuUiSupport.hint("This cannot be undone.")),
+                                    MenuUiSupport.labeledValue(t, t.tr("economycraft.hub.pay.to"), target.name(), MenuUiSupport.LABEL_PRIMARY_COLOR),
+                                    MenuUiSupport.hint(t.tr("economycraft.common.cannot_be_undone"))),
                             (p, amount) -> pay(p, target, amount),
                             HubUi::startPay);
                 },
@@ -95,22 +97,22 @@ public final class HubUi {
 
     private static void pay(ServerPlayer player, PlayerPickerUi.Target target, long amount) {
         EconomyManager eco = EconomyCraft.getManager(player.level().getServer());
+        Translator t = Translations.of(player);
         var payment = eco.pay(player.getUUID(), target.id(), amount, EconomySources.PLAYER_PAYMENT);
         if (payment.successful()) {
             EconomySounds.success(player);
-            player.sendSystemMessage(Component.literal("Paid " + EconomyCraft.formatMoneyChat(amount) + " to " + target.name())
+            player.sendSystemMessage(t.tr("economycraft.pay.sent", EconomyCraft.formatMoneyChat(amount), target.name())
                     .withStyle(ChatFormatting.GREEN));
             ServerPlayer online = player.level().getServer().getPlayerList().getPlayer(target.id());
             if (online != null) {
                 EconomySounds.moneyReceived(online);
-                online.sendSystemMessage(Component.literal(player.getName().getString() + " sent you "
-                        + EconomyCraft.formatMoneyChat(amount)).withStyle(ChatFormatting.GREEN));
+                online.sendSystemMessage(Translations.of(online).tr("economycraft.pay.received", player.getName().getString(), EconomyCraft.formatMoneyChat(amount)).withStyle(ChatFormatting.GREEN));
             }
         } else {
             EconomySounds.failure(player);
-            String message = payment.status() == com.reazip.economycraft.api.v1.BalanceMutationStatus.MAX_BALANCE_EXCEEDED
-                    ? "That player cannot receive this much money."
-                    : "Not enough balance.";
+            Component message = payment.status() == com.reazip.economycraft.api.v1.BalanceMutationStatus.MAX_BALANCE_EXCEEDED
+                    ? t.tr("economycraft.hub.pay.error.max_balance")
+                    : t.tr("economycraft.common.error.not_enough_balance");
             player.sendSystemMessage(MenuUiSupport.line(message, ChatFormatting.RED));
         }
         open(player);
@@ -122,7 +124,7 @@ public final class HubUi {
             return;
         }
 
-        ItemPickerUi.open(player, "Check an item's value", ItemPickerUi.Source.INVENTORY_AND_ALL, null,
+        ItemPickerUi.open(player, Translations.of(player).tr("economycraft.hub.worth.pick_title"), ItemPickerUi.Source.INVENTORY_AND_ALL, null,
                 (picker, choice) -> {
                     if (!EconomyConfig.get().selling.worthEnabled) {
                         open(picker);
@@ -130,7 +132,7 @@ public final class HubUi {
                     }
 
                     ItemStack item = choice.prototype();
-                    WorthCommand.showWorth(picker.createCommandSourceStack(), item, item.getHoverName().getString(), 1);
+                    WorthCommand.showWorth(picker.createCommandSourceStack(), item, 1);
                     startWorth(picker);
                 },
                 HubUi::open);
@@ -138,12 +140,14 @@ public final class HubUi {
 
     private static class HubMenu extends CompatMenu {
         private final ServerPlayer viewer;
+        private final Translator t;
         private final EconomyManager eco;
         private final SimpleContainer container = new SimpleContainer(SIZE);
 
         HubMenu(int id, Inventory inv, ServerPlayer viewer) {
             super(MenuType.GENERIC_9x5, id);
             this.viewer = viewer;
+            this.t = Translations.of(viewer);
             this.eco = EconomyCraft.getManager(viewer.level().getServer());
 
             for (Slot slot : MenuUiSupport.readOnlyGridSlots(container, SIZE)) {
@@ -161,9 +165,9 @@ public final class HubUi {
 
             ItemStack balance = MenuUiSupport.createBalanceItem(viewer);
             List<Component> balanceLore = new ArrayList<>();
-            balanceLore.add(MenuUiSupport.balanceLore(eco.getBalance(viewer.getUUID(), true)));
+            balanceLore.add(MenuUiSupport.balanceLore(t, eco.getBalance(viewer.getUUID(), true)));
             if (config.selling.dailyLimit > 0) {
-                balanceLore.add(MenuUiSupport.labeledValue("Sell limit left today",
+                balanceLore.add(MenuUiSupport.labeledValue(t, t.tr("economycraft.hub.sell_limit_left"),
                         EconomyCraft.formatMoney(eco.getDailySellRemaining(viewer.getUUID())),
                         MenuUiSupport.LABEL_PRIMARY_COLOR));
             }
@@ -171,81 +175,81 @@ public final class HubUi {
             container.setItem(BALANCE, balance);
 
             if (config.shop.enabled && EconomyPermissions.checkCommand(viewer, Nodes.COMMAND_SHOP)) {
-                container.setItem(SHOP, MenuUiSupport.button(Items.EMERALD, "Shop", ChatFormatting.GREEN,
-                        MenuUiSupport.hint("Buy and sell at fixed prices."),
-                        MenuUiSupport.hint("Stock never runs out.")));
+                container.setItem(SHOP, MenuUiSupport.button(Items.EMERALD, t.tr("economycraft.hub.shop.name"), ChatFormatting.GREEN,
+                        MenuUiSupport.hint(t.tr("economycraft.hub.shop.desc1")),
+                        MenuUiSupport.hint(t.tr("economycraft.hub.shop.desc2"))));
             }
 
             if (config.auction.enabled && EconomyPermissions.checkCommand(viewer, Nodes.COMMAND_AUCTION)) {
-                container.setItem(AUCTION, MenuUiSupport.button(Items.CHEST, "Auction House", ChatFormatting.GOLD,
-                        MenuUiSupport.hint("Buy from other players,"),
-                        MenuUiSupport.hint("or put your own items up for sale.")));
+                container.setItem(AUCTION, MenuUiSupport.button(Items.CHEST, t.tr("economycraft.hub.auction.name"), ChatFormatting.GOLD,
+                        MenuUiSupport.hint(t.tr("economycraft.hub.auction.desc1")),
+                        MenuUiSupport.hint(t.tr("economycraft.hub.auction.desc2"))));
             }
 
             if (config.selling.enabled && EconomyPermissions.checkCommand(viewer, Nodes.COMMAND_SELL)) {
-                container.setItem(SELL, MenuUiSupport.button(Items.GOLD_INGOT, "Sell Items", ChatFormatting.YELLOW,
-                        MenuUiSupport.hint("Drop items in and get paid."),
-                        MenuUiSupport.hint("Open orders are matched first.")));
+                container.setItem(SELL, MenuUiSupport.button(Items.GOLD_INGOT, t.tr("economycraft.hub.sell.name"), ChatFormatting.YELLOW,
+                        MenuUiSupport.hint(t.tr("economycraft.hub.sell.desc1")),
+                        MenuUiSupport.hint(t.tr("economycraft.hub.sell.desc2"))));
             }
 
             if (config.orders.enabled && EconomyPermissions.checkCommand(viewer, Nodes.COMMAND_ORDERS)) {
-                container.setItem(ORDERS, MenuUiSupport.button(Items.WRITABLE_BOOK, "Orders", ChatFormatting.AQUA,
-                        MenuUiSupport.hint("Ask for an item and name your price,"),
-                        MenuUiSupport.hint("or earn money filling other requests.")));
+                container.setItem(ORDERS, MenuUiSupport.button(Items.WRITABLE_BOOK, t.tr("economycraft.hub.orders.name"), ChatFormatting.AQUA,
+                        MenuUiSupport.hint(t.tr("economycraft.hub.orders.desc1")),
+                        MenuUiSupport.hint(t.tr("economycraft.hub.orders.desc2"))));
             }
 
             if (EconomyPermissions.checkCommand(viewer, Nodes.COMMAND_DAILY)) {
                 boolean claimed = eco.hasClaimedDailyToday(viewer.getUUID());
-                container.setItem(DAILY, MenuUiSupport.button(Items.CLOCK, "Daily Reward",
+                container.setItem(DAILY, MenuUiSupport.button(Items.CLOCK, t.tr("economycraft.hub.daily.name"),
                         claimed ? ChatFormatting.GRAY : ChatFormatting.GOLD,
-                        MenuUiSupport.labeledValue("Amount", EconomyCraft.formatMoney(config.economy.dailyReward),
+                        MenuUiSupport.labeledValue(t, t.tr("economycraft.common.amount"), EconomyCraft.formatMoney(config.economy.dailyReward),
                                 MenuUiSupport.LABEL_PRIMARY_COLOR),
                         claimed
-                                ? MenuUiSupport.line("Already claimed today", ChatFormatting.RED)
-                                : MenuUiSupport.line("Ready to claim", ChatFormatting.GREEN),
-                        MenuUiSupport.hint(claimed ? "Come back tomorrow." : "Once per day. Click to claim.")));
+                                ? MenuUiSupport.line(t.tr("economycraft.hub.daily.claimed"), ChatFormatting.RED)
+                                : MenuUiSupport.line(t.tr("economycraft.hub.daily.ready"), ChatFormatting.GREEN),
+                        MenuUiSupport.hint(claimed ? t.tr("economycraft.hub.daily.come_back") : t.tr("economycraft.hub.daily.click_to_claim"))));
             }
 
             if (EconomyPermissions.checkCommand(viewer, Nodes.COMMAND_PAY)) {
-                container.setItem(PAY, MenuUiSupport.button(Items.PAPER, "Pay a Player", ChatFormatting.GREEN,
-                        MenuUiSupport.hint("Send money to someone else.")));
+                container.setItem(PAY, MenuUiSupport.button(Items.PAPER, t.tr("economycraft.hub.pay.name"), ChatFormatting.GREEN,
+                        MenuUiSupport.hint(t.tr("economycraft.hub.pay.desc"))));
             }
 
             if (EconomyPermissions.checkCommand(viewer, Nodes.COMMAND_BALANCE)) {
-                container.setItem(LEADERBOARDS, MenuUiSupport.button(Items.GOLDEN_APPLE, "Leaderboards", ChatFormatting.GOLD,
-                        MenuUiSupport.hint("See who's on top on the server.")));
+                container.setItem(LEADERBOARDS, MenuUiSupport.button(Items.GOLDEN_APPLE, t.tr("economycraft.leaderboard.title"), ChatFormatting.GOLD,
+                        MenuUiSupport.hint(t.tr("economycraft.hub.leaderboards.desc"))));
             }
 
             if (config.selling.worthEnabled && EconomyPermissions.checkCommand(viewer, Nodes.COMMAND_WORTH)) {
-                container.setItem(WORTH, MenuUiSupport.button(Items.SPYGLASS, "Item Value", ChatFormatting.AQUA,
-                        MenuUiSupport.hint("Look up what an item buys"),
-                        MenuUiSupport.hint("and sells for.")));
+                container.setItem(WORTH, MenuUiSupport.button(Items.SPYGLASS, t.tr("economycraft.hub.worth.name"), ChatFormatting.AQUA,
+                        MenuUiSupport.hint(t.tr("economycraft.hub.worth.desc1")),
+                        MenuUiSupport.hint(t.tr("economycraft.hub.worth.desc2"))));
             }
 
             if (EconomyPermissions.checkCommand(viewer, Nodes.COMMAND_TRANSACTIONS)) {
-                container.setItem(TRANSACTIONS, MenuUiSupport.button(Items.MAP, "Transactions", ChatFormatting.AQUA,
-                        MenuUiSupport.hint("Your recent balance history.")));
+                container.setItem(TRANSACTIONS, MenuUiSupport.button(Items.MAP, t.tr("economycraft.hub.transactions.name"), ChatFormatting.AQUA,
+                        MenuUiSupport.hint(t.tr("economycraft.hub.transactions.desc"))));
             }
 
             if (EconomyPermissions.checkCommand(viewer, Nodes.COMMAND_DELIVERIES)) {
-                container.setItem(DELIVERIES, MenuUiSupport.button(Items.ENDER_CHEST, "Deliveries",
+                container.setItem(DELIVERIES, MenuUiSupport.button(Items.ENDER_CHEST, t.tr("economycraft.hub.deliveries.name"),
                         ChatFormatting.LIGHT_PURPLE,
                         MenuUiSupport.hint(eco.getDeliveries().hasDeliveries(viewer.getUUID())
-                                ? "You have items waiting!"
-                                : "Nothing waiting right now.")));
+                                ? t.tr("economycraft.hub.deliveries.waiting")
+                                : t.tr("economycraft.hub.deliveries.none"))));
             }
 
-            container.setItem(HELP, MenuUiSupport.button(Items.BOOK, "How It Works", ChatFormatting.YELLOW,
-                    MenuUiSupport.hint("Claim your daily reward, sell what"),
-                    MenuUiSupport.hint("you mine, then buy what you need."),
-                    MenuUiSupport.hint("Type /eco to reopen this menu.")));
+            container.setItem(HELP, MenuUiSupport.button(Items.BOOK, t.tr("economycraft.hub.help.name"), ChatFormatting.YELLOW,
+                    MenuUiSupport.hint(t.tr("economycraft.hub.help.line1")),
+                    MenuUiSupport.hint(t.tr("economycraft.hub.help.line2")),
+                    MenuUiSupport.hint(t.tr("economycraft.hub.help.line3"))));
 
-            container.setItem(CLOSE, MenuUiSupport.closeButton());
+            container.setItem(CLOSE, MenuUiSupport.closeButton(t));
 
             if (EconomyPermissions.hasAnyAdmin(viewer)) {
-                container.setItem(ADMIN, MenuUiSupport.button(Items.COMMAND_BLOCK, "Admin", ChatFormatting.LIGHT_PURPLE,
-                        MenuUiSupport.hint("Edit the shop, settings and balances."),
-                        MenuUiSupport.hint("Only admins can see this.")));
+                container.setItem(ADMIN, MenuUiSupport.button(Items.COMMAND_BLOCK, t.tr("economycraft.hub.admin.name"), ChatFormatting.LIGHT_PURPLE,
+                        MenuUiSupport.hint(t.tr("economycraft.hub.admin.desc1")),
+                        MenuUiSupport.hint(t.tr("economycraft.hub.admin.desc2"))));
             }
 
             MenuUiSupport.fillBackground(container);
@@ -285,14 +289,14 @@ public final class HubUi {
                 case TRANSACTIONS -> {
                     if (EconomyPermissions.checkCommand(viewer, Nodes.COMMAND_TRANSACTIONS)) {
                         EconomySounds.click(viewer);
-                        viewer.closeContainer();
+                        MenuUiSupport.close(viewer);
                         TransactionsUi.open(viewer);
                     }
                 }
                 case DELIVERIES -> {
                     if (EconomyPermissions.checkCommand(viewer, Nodes.COMMAND_DELIVERIES)) {
                         EconomySounds.click(viewer);
-                        viewer.closeContainer();
+                        MenuUiSupport.close(viewer);
                         OrdersUi.openClaims(viewer, eco);
                     }
                 }
@@ -305,14 +309,14 @@ public final class HubUi {
                 case PAY -> {
                     if (EconomyPermissions.checkCommand(viewer, Nodes.COMMAND_PAY)) {
                         EconomySounds.click(viewer);
-                        viewer.closeContainer();
+                        MenuUiSupport.close(viewer);
                         startPay(viewer);
                     }
                 }
                 case WORTH -> {
                     if (config.selling.worthEnabled && EconomyPermissions.checkCommand(viewer, Nodes.COMMAND_WORTH)) {
                         EconomySounds.click(viewer);
-                        viewer.closeContainer();
+                        MenuUiSupport.close(viewer);
                         startWorth(viewer);
                     }
                 }
@@ -321,16 +325,15 @@ public final class HubUi {
                         boolean alreadyClaimed = eco.hasClaimedDailyToday(viewer.getUUID());
                         if (eco.claimDaily(viewer.getUUID())) {
                             EconomySounds.dailyReward(viewer);
-                            viewer.sendSystemMessage(Component.literal("Claimed "
-                                    + EconomyCraft.formatMoneyChat(config.economy.dailyReward)).withStyle(ChatFormatting.GREEN));
+                            viewer.sendSystemMessage(t.tr("economycraft.daily.claimed", EconomyCraft.formatMoneyChat(config.economy.dailyReward)).withStyle(ChatFormatting.GREEN));
                         } else if (alreadyClaimed) {
                             EconomySounds.failure(viewer);
-                            viewer.sendSystemMessage(MenuUiSupport.line("Already claimed today. Come back tomorrow.",
+                            viewer.sendSystemMessage(MenuUiSupport.line(t.tr("economycraft.hub.daily.error.already_claimed"),
                                     ChatFormatting.RED));
                         } else {
                             EconomySounds.failure(viewer);
                             viewer.sendSystemMessage(MenuUiSupport.line(
-                                    "Daily reward could not be added to your balance.", ChatFormatting.RED));
+                                    t.tr("economycraft.daily.error.max_balance"), ChatFormatting.RED));
                         }
                         render();
                     }
@@ -343,7 +346,7 @@ public final class HubUi {
                 }
                 case CLOSE -> {
                     EconomySounds.click(viewer);
-                    viewer.closeContainer();
+                    MenuUiSupport.close(viewer);
                 }
                 default -> {
                 }
@@ -356,11 +359,13 @@ public final class HubUi {
         private static final int[] CATEGORY_SLOTS = {2, 4, 6, 11, 13, 15};
 
         private final ServerPlayer viewer;
+        private final Translator t;
         private final SimpleContainer container = new SimpleContainer(27);
 
         LeaderboardsMenu(int id, Inventory inv, ServerPlayer viewer) {
             super(MenuType.GENERIC_9x3, id);
             this.viewer = viewer;
+            this.t = Translations.of(viewer);
 
             for (Slot slot : MenuUiSupport.readOnlyGridSlots(container, 27)) {
                 this.addSlot(slot);
@@ -375,11 +380,11 @@ public final class HubUi {
             container.clearContent();
             LeaderboardCategory[] categories = LeaderboardCategory.values();
             for (int i = 0; i < categories.length; i++) {
-                container.setItem(CATEGORY_SLOTS[i], MenuUiSupport.button(icon(categories[i]), categories[i].title(),
-                        ChatFormatting.GOLD, MenuUiSupport.hint(categories[i].hint())));
+                container.setItem(CATEGORY_SLOTS[i], MenuUiSupport.button(icon(categories[i]), categories[i].title(t),
+                        ChatFormatting.GOLD, MenuUiSupport.hint(categories[i].hint(t))));
             }
 
-            container.setItem(22, MenuUiSupport.button(Items.NETHER_STAR, "Main menu", ChatFormatting.YELLOW));
+            container.setItem(22, MenuUiSupport.button(Items.NETHER_STAR, t.tr("economycraft.common.button.main_menu"), ChatFormatting.YELLOW));
             MenuUiSupport.fillBackground(container);
         }
 
@@ -417,12 +422,14 @@ public final class HubUi {
 
     private static class TopMenu extends CompatMenu {
         private final ServerPlayer viewer;
+        private final Translator t;
         private final LeaderboardCategory category;
         private final SimpleContainer container = new SimpleContainer(27);
 
         TopMenu(int id, Inventory inv, ServerPlayer viewer, LeaderboardCategory category) {
             super(MenuType.GENERIC_9x3, id);
             this.viewer = viewer;
+            this.t = Translations.of(viewer);
             this.category = category;
 
             for (Slot slot : MenuUiSupport.readOnlyGridSlots(container, 27)) {
@@ -445,22 +452,21 @@ public final class HubUi {
                 any = true;
 
                 ServerPlayer online = viewer.level().getServer().getPlayerList().getPlayer(entry.id());
-                ItemStack head = MenuUiSupport.createBalanceItem(eco, entry.id(), online, entry.name());
+                ItemStack head = MenuUiSupport.createBalanceItem(t, eco, entry.id(), online, entry.name());
                 ChatFormatting nameColor = rank == 1 ? ChatFormatting.GOLD : MenuUiSupport.BALANCE_NAME_COLOR;
                 head.set(DataComponents.CUSTOM_NAME, Component.literal("#" + rank + " " + entry.name())
                         .withStyle(s -> s.withItalic(false).withBold(true).withColor(nameColor)));
-                head.set(DataComponents.LORE, new ItemLore(List.of(MenuUiSupport.balanceLore(category.metricLabel(), entry.value()))));
+                head.set(DataComponents.LORE, new ItemLore(List.of(MenuUiSupport.balanceLore(t, category.metricLabel(t), entry.value()))));
                 head.setCount(Math.min(64, rank));
                 container.setItem(rank <= 5 ? rank + 1 : rank + 5, head);
             }
 
             if (!any) {
-                String noun = category.title().substring("Top ".length()).toLowerCase(Locale.ROOT);
-                container.setItem(13, MenuUiSupport.button(Items.BOOK, "No " + noun + " yet", ChatFormatting.YELLOW));
+                container.setItem(13, MenuUiSupport.button(Items.BOOK, category.empty(t), ChatFormatting.YELLOW));
             }
 
-            container.setItem(22, MenuUiSupport.button(Items.BARRIER, "Back", ChatFormatting.DARK_RED,
-                    MenuUiSupport.hint("Back to Leaderboards")));
+            container.setItem(22, MenuUiSupport.button(Items.BARRIER, t.tr("economycraft.common.button.back"), ChatFormatting.DARK_RED,
+                    MenuUiSupport.hint(t.tr("economycraft.leaderboard.back_hint"))));
             MenuUiSupport.fillBackground(container);
         }
 

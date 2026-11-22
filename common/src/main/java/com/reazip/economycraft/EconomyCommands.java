@@ -18,6 +18,8 @@ import com.reazip.economycraft.util.EconomyPermissions;
 import com.reazip.economycraft.util.EconomyPermissions.Nodes;
 import com.reazip.economycraft.util.IdentityCompat;
 import com.reazip.economycraft.util.ItemArgumentCompat;
+import com.reazip.economycraft.api.v1.Translations;
+import com.reazip.economycraft.api.v1.Translator;
 import net.minecraft.ChatFormatting;
 import net.minecraft.commands.CommandBuildContext;
 import net.minecraft.commands.Commands;
@@ -175,17 +177,18 @@ public final class EconomyCommands {
     }
 
     private static int importSharedFolder(CommandSourceStack source) {
+        Translator t = Translations.of(source);
         MinecraftServer server = source.getServer();
 
         if (!EconomyPaths.hasSharedFolder(server)) {
-            source.sendFailure(Component.literal("There is nothing left to import.").withStyle(ChatFormatting.RED));
+            source.sendFailure(t.tr("economycraft.command.import.nothing").withStyle(ChatFormatting.RED));
             return 0;
         }
 
         AsyncFileWriter.flush();
 
         if (!EconomyPaths.importSharedFolder(server)) {
-            source.sendFailure(Component.literal("Import failed. config/economycraft was left in place, so you can try again. Check the log for the reason.")
+            source.sendFailure(t.tr("economycraft.command.import.failed")
                     .withStyle(ChatFormatting.RED));
             return 0;
         }
@@ -193,7 +196,7 @@ public final class EconomyCommands {
         EconomyCraft.reloadFromDisk(server);
         resyncCommands(server);
 
-        source.sendSuccess(() -> Component.literal("Imported the old settings, prices and economy into this world. The old folder is now config/economycraft_imported.")
+        source.sendSuccess(() -> t.tr("economycraft.command.import.done")
                 .withStyle(ChatFormatting.GREEN), false);
         return 1;
     }
@@ -206,13 +209,14 @@ public final class EconomyCommands {
     }
 
     private static int openHub(CommandSourceStack source) {
+        Translator t = Translations.of(source);
         ServerPlayer player = tryGetPlayer(source);
         if (player == null) {
-            source.sendFailure(Component.literal("Only players can open the menu.").withStyle(ChatFormatting.RED));
+            source.sendFailure(t.tr("economycraft.command.error.players_only_menu").withStyle(ChatFormatting.RED));
             return 0;
         }
         if (!EconomyPermissions.checkCommand(source, Nodes.COMMAND_MENU)) {
-            source.sendFailure(Component.literal("You don't have permission for that.").withStyle(ChatFormatting.RED));
+            source.sendFailure(t.tr("economycraft.common.error.no_permission").withStyle(ChatFormatting.RED));
             return 0;
         }
         try {
@@ -220,15 +224,16 @@ public final class EconomyCommands {
             return 1;
         } catch (Exception e) {
             LOGGER.error("[EconomyCraft] Failed to open the menu for {}", player.getDisplayName().getString(), e);
-            source.sendFailure(Component.literal("Failed to open the menu. Check server logs."));
+            source.sendFailure(t.tr("economycraft.command.menu.open_failed"));
             return 0;
         }
     }
 
     private static int openAdmin(CommandSourceStack source) {
+        Translator t = Translations.of(source);
         ServerPlayer player = tryGetPlayer(source);
         if (player == null) {
-            source.sendFailure(Component.literal("Only players can open the admin menu.").withStyle(ChatFormatting.RED));
+            source.sendFailure(t.tr("economycraft.command.error.players_only_admin_menu").withStyle(ChatFormatting.RED));
             return 0;
         }
         try {
@@ -236,7 +241,7 @@ public final class EconomyCommands {
             return 1;
         } catch (Exception e) {
             LOGGER.error("[EconomyCraft] Failed to open the admin menu for {}", player.getDisplayName().getString(), e);
-            source.sendFailure(Component.literal("Failed to open the admin menu. Check server logs."));
+            source.sendFailure(t.tr("economycraft.command.admin.open_failed"));
             return 0;
         }
     }
@@ -267,19 +272,21 @@ public final class EconomyCommands {
     }
 
     private static int usage(CommandSourceStack source, String usage) {
-        source.sendFailure(Component.literal("Usage: " + usage).withStyle(ChatFormatting.RED));
+        Translator t = Translations.of(source);
+        source.sendFailure(t.tr("economycraft.command.usage", usage).withStyle(ChatFormatting.RED));
         return 0;
     }
 
     private static @Nullable Long parseAmount(CommandSourceStack source, String raw, long min, long max) {
+        Translator t = Translations.of(source);
         Long amount = EconomyCraft.parseMoneyShort(raw);
         if (amount == null) {
-            source.sendFailure(Component.literal("Invalid amount: " + raw + " (try 1000, 1.5k, 20k, 234M, ...)")
+            source.sendFailure(t.tr("economycraft.command.error.invalid_amount", raw)
                     .withStyle(ChatFormatting.RED));
             return null;
         }
         if (amount < min || amount > max) {
-            source.sendFailure(Component.literal("Amount must be between " + min + " and " + max)
+            source.sendFailure(t.tr("economycraft.command.error.amount_range", min, max)
                     .withStyle(ChatFormatting.RED));
             return null;
         }
@@ -287,10 +294,11 @@ public final class EconomyCommands {
     }
 
     private static int showBalance(IdentityCompat.PlayerRef target, CommandSourceStack source) {
+        Translator t = Translations.of(source);
         EconomyManager manager = EconomyCraft.getManager(source.getServer());
         Long bal = manager.getBalance(target.id(), false);
         if (bal == null) {
-            source.sendFailure(Component.literal("Unknown player").withStyle(ChatFormatting.RED));
+            source.sendFailure(t.tr("economycraft.command.error.unknown_player").withStyle(ChatFormatting.RED));
             return 0;
         }
 
@@ -298,10 +306,10 @@ public final class EconomyCommands {
 
         Component msg;
         if (executor != null && executor.getUUID().equals(target.id())) {
-            msg = Component.literal("Balance: " + EconomyCraft.formatMoneyChat(bal))
+            msg = t.tr("economycraft.command.balance.self", EconomyCraft.formatMoneyChat(bal))
                     .withStyle(ChatFormatting.YELLOW);
         } else {
-            msg = Component.literal(target.name() + "'s balance: " + EconomyCraft.formatMoneyChat(bal))
+            msg = t.tr("economycraft.command.balance.of_player", target.name(), EconomyCraft.formatMoneyChat(bal))
                     .withStyle(ChatFormatting.YELLOW);
         }
 
@@ -311,14 +319,15 @@ public final class EconomyCommands {
     }
 
     private static int showBalance(String targetName, CommandSourceStack source) {
+        Translator t = Translations.of(source);
         EconomyManager manager = EconomyCraft.getManager(source.getServer());
         UUID targetId = manager.tryResolveUuidByName(targetName);
         if (targetId == null) {
-            source.sendFailure(Component.literal("Unknown player").withStyle(ChatFormatting.RED));
+            source.sendFailure(t.tr("economycraft.command.error.unknown_player").withStyle(ChatFormatting.RED));
             return 0;
         }
         if (manager.getBalance(targetId, false) == null) {
-            source.sendFailure(Component.literal("Unknown player").withStyle(ChatFormatting.RED));
+            source.sendFailure(t.tr("economycraft.command.error.unknown_player").withStyle(ChatFormatting.RED));
             return 0;
         }
 
@@ -328,6 +337,7 @@ public final class EconomyCommands {
     }
 
     private static int pay(ServerPlayer from, String target, long amount, CommandSourceStack source) {
+        Translator t = Translations.of(source);
         var server = source.getServer();
         EconomyManager manager = EconomyCraft.getManager(server);
 
@@ -344,26 +354,26 @@ public final class EconomyCommands {
 
         if (toId == null) {
             EconomySounds.failure(from);
-            source.sendFailure(Component.literal("Unknown player").withStyle(ChatFormatting.RED));
+            source.sendFailure(t.tr("economycraft.command.error.unknown_player").withStyle(ChatFormatting.RED));
             return 0;
         }
 
         if (from.getUUID().equals(toId)) {
             EconomySounds.failure(from);
-            source.sendFailure(Component.literal("You cannot pay yourself").withStyle(ChatFormatting.RED));
+            source.sendFailure(t.tr("economycraft.command.pay.error.self").withStyle(ChatFormatting.RED));
             return 0;
         }
 
         if (manager.getBalance(toId, false) == null) {
             EconomySounds.failure(from);
-            source.sendFailure(Component.literal("Unknown player").withStyle(ChatFormatting.RED));
+            source.sendFailure(t.tr("economycraft.command.error.unknown_player").withStyle(ChatFormatting.RED));
             return 0;
         }
 
         String displayName = toOnline != null ? IdentityCompat.of(toOnline).name() : manager.getBestName(toId);
         if (displayName == null || displayName.isBlank()) {
             EconomySounds.failure(from);
-            source.sendFailure(Component.literal("Unknown player").withStyle(ChatFormatting.RED));
+            source.sendFailure(t.tr("economycraft.command.error.unknown_player").withStyle(ChatFormatting.RED));
             return 0;
         }
 
@@ -373,7 +383,7 @@ public final class EconomyCommands {
             ServerPlayer executor = tryGetPlayer(source);
             if (executor != null) EconomySounds.success(executor);
 
-            Component msg = Component.literal("Paid " + EconomyCraft.formatMoneyChat(amount) + " to " + displayName)
+            Component msg = t.tr("economycraft.pay.sent", EconomyCraft.formatMoneyChat(amount), displayName)
                     .withStyle(ChatFormatting.GREEN);
 
             reply(source, executor, msg, false);
@@ -381,16 +391,16 @@ public final class EconomyCommands {
             if (toOnline != null) {
                 EconomySounds.moneyReceived(toOnline);
                 toOnline.sendSystemMessage(
-                        Component.literal(from.getName().getString() + " sent you " + EconomyCraft.formatMoneyChat(amount))
+                        Translations.of(toOnline).tr("economycraft.pay.received", from.getName().getString(), EconomyCraft.formatMoneyChat(amount))
                                 .withStyle(ChatFormatting.GREEN)
                 );
             }
         } else {
             EconomySounds.failure(from);
-            String message = payment.status() == com.reazip.economycraft.api.v1.BalanceMutationStatus.MAX_BALANCE_EXCEEDED
-                    ? "Recipient cannot receive that much money"
-                    : "Not enough balance";
-            source.sendFailure(Component.literal(message).withStyle(ChatFormatting.RED));
+            Component message = payment.status() == com.reazip.economycraft.api.v1.BalanceMutationStatus.MAX_BALANCE_EXCEEDED
+                    ? t.tr("economycraft.command.pay.error.max_balance")
+                    : t.tr("economycraft.command.pay.error.not_enough");
+            source.sendFailure(message.copy().withStyle(ChatFormatting.RED));
         }
         return 1;
     }
@@ -450,8 +460,9 @@ public final class EconomyCommands {
     }
 
     private static int addMoney(Collection<IdentityCompat.PlayerRef> profiles, long amount, CommandSourceStack source) {
+        Translator t = Translations.of(source);
         if (profiles.isEmpty()) {
-            source.sendFailure(Component.literal("No targets matched").withStyle(ChatFormatting.RED));
+            source.sendFailure(t.tr("economycraft.command.error.no_targets").withStyle(ChatFormatting.RED));
             return 0;
         }
 
@@ -462,13 +473,12 @@ public final class EconomyCommands {
             var p = profiles.iterator().next();
             var result = manager.addMoney(p.id(), amount, EconomySources.ADMIN_ADD);
             if (!result.successful()) {
-                source.sendFailure(Component.literal("Could not add money: maximum balance exceeded")
+                source.sendFailure(t.tr("economycraft.command.addmoney.error.max_balance")
                         .withStyle(ChatFormatting.RED));
                 return 0;
             }
 
-            Component msg = Component.literal(
-                            "Added " + EconomyCraft.formatMoneyChat(amount) + " to " + p.name() + "'s balance.")
+            Component msg = t.tr("economycraft.command.addmoney.single", EconomyCraft.formatMoneyChat(amount), p.name())
                     .withStyle(ChatFormatting.GREEN);
 
             reply(source, executor, msg, true);
@@ -482,14 +492,12 @@ public final class EconomyCommands {
         }
 
         if (count == 0) {
-            source.sendFailure(Component.literal("Could not add money: all target balances would exceed the maximum")
+            source.sendFailure(t.tr("economycraft.command.addmoney.error.all_max")
                     .withStyle(ChatFormatting.RED));
             return 0;
         }
 
-        Component msg = Component.literal(
-                        "Added " + EconomyCraft.formatMoneyChat(amount) + " to " + count + " player" + (count > 1 ? "s" : ""))
-                .withStyle(ChatFormatting.GREEN);
+        Component msg = CommandTexts.addedMany(t, amount, count);
 
         reply(source, executor, msg, true);
 
@@ -497,8 +505,9 @@ public final class EconomyCommands {
     }
 
     private static int setMoney(Collection<IdentityCompat.PlayerRef> profiles, long amount, CommandSourceStack source) {
+        Translator t = Translations.of(source);
         if (profiles.isEmpty()) {
-            source.sendFailure(Component.literal("No targets matched").withStyle(ChatFormatting.RED));
+            source.sendFailure(t.tr("economycraft.command.error.no_targets").withStyle(ChatFormatting.RED));
             return 0;
         }
 
@@ -509,8 +518,7 @@ public final class EconomyCommands {
             var p = profiles.iterator().next();
             manager.setMoney(p.id(), amount, EconomySources.ADMIN_SET);
 
-            Component msg = Component.literal(
-                            "Set balance of " + p.name() + " to " + EconomyCraft.formatMoneyChat(amount))
+            Component msg = t.tr("economycraft.command.setmoney.single", p.name(), EconomyCraft.formatMoneyChat(amount))
                     .withStyle(ChatFormatting.GREEN);
 
             reply(source, executor, msg, true);
@@ -524,9 +532,7 @@ public final class EconomyCommands {
 
         int count = profiles.size();
 
-        Component msg = Component.literal(
-                        "Set balance to " + EconomyCraft.formatMoneyChat(amount) + " for " + count + " player" + (count > 1 ? "s" : ""))
-                .withStyle(ChatFormatting.GREEN);
+        Component msg = CommandTexts.setMany(t, amount, count);
 
         reply(source, executor, msg, true);
 
@@ -534,8 +540,9 @@ public final class EconomyCommands {
     }
 
     private static int removeMoney(Collection<IdentityCompat.PlayerRef> profiles, Long amount, CommandSourceStack source) {
+        Translator t = Translations.of(source);
         if (profiles.isEmpty()) {
-            source.sendFailure(Component.literal("No targets matched").withStyle(ChatFormatting.RED));
+            source.sendFailure(t.tr("economycraft.command.error.no_targets").withStyle(ChatFormatting.RED));
             return 0;
         }
 
@@ -550,28 +557,24 @@ public final class EconomyCommands {
 
             if (amount == null) {
                 if (manager.getBalance(id, false) == null) {
-                    source.sendFailure(Component.literal(
-                                    "Failed to remove all money from " + p.name() + "'s balance. Unknown player.")
+                    source.sendFailure(t.tr("economycraft.command.removemoney.error.unknown", p.name())
                             .withStyle(ChatFormatting.RED));
                     return 1;
                 }
                 manager.setMoney(id, 0L, EconomySources.ADMIN_REMOVE);
-                Component msg = Component.literal(
-                                "Removed all money from " + p.name() + "'s balance.")
+                Component msg = t.tr("economycraft.command.removemoney.all_single", p.name())
                         .withStyle(ChatFormatting.GREEN);
                 reply(source, executor, msg, true);
                 return 1;
             }
 
             if (!manager.removeMoney(id, amount, EconomySources.ADMIN_REMOVE).successful()) {
-                source.sendFailure(Component.literal(
-                                "Failed to remove " + EconomyCraft.formatMoneyChat(amount) + " from " + p.name() + "'s balance due to insufficient funds.")
+                source.sendFailure(t.tr("economycraft.command.removemoney.error.insufficient", EconomyCraft.formatMoneyChat(amount), p.name())
                         .withStyle(ChatFormatting.RED));
                 return 1;
             }
 
-            Component msg = Component.literal(
-                            "Successfully removed " + EconomyCraft.formatMoneyChat(amount) + " from " + p.name() + "'s balance.")
+            Component msg = t.tr("economycraft.command.removemoney.single", EconomyCraft.formatMoneyChat(amount), p.name())
                     .withStyle(ChatFormatting.GREEN);
             reply(source, executor, msg, true);
             return 1;
@@ -581,8 +584,7 @@ public final class EconomyCommands {
             UUID id = p.id();
             if (amount == null) {
                 if (manager.getBalance(id, false) == null) {
-                    source.sendFailure(Component.literal(
-                                    "Failed to remove all money from " + p.name() + "'s balance. Unknown player.")
+                    source.sendFailure(t.tr("economycraft.command.removemoney.error.unknown", p.name())
                             .withStyle(ChatFormatting.RED));
                     continue;
                 }
@@ -592,8 +594,7 @@ public final class EconomyCommands {
                 if (manager.removeMoney(id, amount, EconomySources.ADMIN_REMOVE).successful()) {
                     success++;
                 } else {
-                    source.sendFailure(Component.literal(
-                                    "Failed to remove " + EconomyCraft.formatMoneyChat(amount) + " from " + p.name() + "'s balance due to insufficient funds.")
+                    source.sendFailure(t.tr("economycraft.command.removemoney.error.insufficient", EconomyCraft.formatMoneyChat(amount), p.name())
                             .withStyle(ChatFormatting.RED));
                 }
             }
@@ -602,13 +603,9 @@ public final class EconomyCommands {
         if (success > 0) {
             Component msg;
             if (amount == null) {
-                msg = Component.literal(
-                                "Removed all money from " + success + " player" + (success > 1 ? "s" : "") + ".")
-                        .withStyle(ChatFormatting.GREEN);
+                msg = CommandTexts.removedAllMany(t, success);
             } else {
-                msg = Component.literal(
-                                "Successfully removed " + EconomyCraft.formatMoneyChat(amount) + " from " + success + " player" + (success > 1 ? "s" : "") + ".")
-                        .withStyle(ChatFormatting.GREEN);
+                msg = CommandTexts.removedMany(t, amount, success);
             }
             reply(source, executor, msg, true);
         }
@@ -617,8 +614,9 @@ public final class EconomyCommands {
     }
 
     private static int removePlayers(Collection<IdentityCompat.PlayerRef> profiles, CommandSourceStack source) {
+        Translator t = Translations.of(source);
         if (profiles.isEmpty()) {
-            source.sendFailure(Component.literal("No targets matched").withStyle(ChatFormatting.RED));
+            source.sendFailure(t.tr("economycraft.command.error.no_targets").withStyle(ChatFormatting.RED));
             return 0;
         }
 
@@ -629,7 +627,7 @@ public final class EconomyCommands {
             var p = profiles.iterator().next();
             manager.removePlayer(p.id());
 
-            Component msg = Component.literal("Removed " + p.name() + " from economy")
+            Component msg = t.tr("economycraft.command.removeplayer.single", p.name())
                     .withStyle(ChatFormatting.GREEN);
 
             reply(source, executor, msg, true);
@@ -643,9 +641,7 @@ public final class EconomyCommands {
 
         int count = profiles.size();
 
-        Component msg = Component.literal(
-                        "Removed " + count + " player" + (count > 1 ? "s" : "") + " from economy")
-                .withStyle(ChatFormatting.GREEN);
+        Component msg = CommandTexts.removedPlayers(t, count);
 
         reply(source, executor, msg, true);
 
@@ -676,8 +672,9 @@ public final class EconomyCommands {
     }
 
     private static int openAuction(ServerPlayer player, CommandSourceStack source) {
+        Translator t = Translations.of(source);
         if (!EconomyConfig.get().auction.enabled) {
-            source.sendFailure(Component.literal("The auction house is disabled.").withStyle(ChatFormatting.RED));
+            source.sendFailure(t.tr("economycraft.auction.error.disabled").withStyle(ChatFormatting.RED));
             return 0;
         }
         try {
@@ -685,14 +682,15 @@ public final class EconomyCommands {
             return 1;
         } catch (Exception e) {
             LOGGER.error("[EconomyCraft] Failed to open the auction house for {}", player.getDisplayName().getString(), e);
-            source.sendFailure(Component.literal("Failed to open auction house. Check server logs."));
+            source.sendFailure(t.tr("economycraft.command.auction.open_failed"));
             return 0;
         }
     }
 
     private static int searchAuction(ServerPlayer player, String query, CommandSourceStack source) {
+        Translator t = Translations.of(source);
         if (!EconomyConfig.get().auction.enabled) {
-            source.sendFailure(Component.literal("The auction house is disabled.").withStyle(ChatFormatting.RED));
+            source.sendFailure(t.tr("economycraft.auction.error.disabled").withStyle(ChatFormatting.RED));
             return 0;
         }
         try {
@@ -700,42 +698,41 @@ public final class EconomyCommands {
             return 1;
         } catch (Exception e) {
             LOGGER.error("[EconomyCraft] Failed to search the auction house for {}", player.getDisplayName().getString(), e);
-            source.sendFailure(Component.literal("Failed to open auction house. Check server logs."));
+            source.sendFailure(t.tr("economycraft.command.auction.open_failed"));
             return 0;
         }
     }
 
     private static int listAuctionItem(ServerPlayer player, long price, int amount, CommandSourceStack source) {
+        Translator t = Translations.of(source);
         if (!EconomyConfig.get().auction.enabled) {
             EconomySounds.failure(player);
-            source.sendFailure(Component.literal("The auction house is disabled.").withStyle(ChatFormatting.RED));
+            source.sendFailure(t.tr("economycraft.auction.error.disabled").withStyle(ChatFormatting.RED));
             return 0;
         }
         if (price > EconomyManager.maxBalance()) {
             EconomySounds.failure(player);
-            source.sendFailure(Component.literal("Price can't be more than "
-                    + EconomyCraft.formatMoneyChat(EconomyManager.maxBalance()) + ".").withStyle(ChatFormatting.RED));
+            source.sendFailure(t.tr("economycraft.command.error.price_too_high", EconomyCraft.formatMoneyChat(EconomyManager.maxBalance())).withStyle(ChatFormatting.RED));
             return 0;
         }
         ItemStack hand = player.getMainHandItem();
         if (hand.isEmpty()) {
             EconomySounds.failure(player);
-            source.sendFailure(Component.literal("Hold the item to list in your hand").withStyle(ChatFormatting.RED));
+            source.sendFailure(t.tr("economycraft.command.auction.error.empty_hand").withStyle(ChatFormatting.RED));
             return 0;
         }
 
         int count = amount > 0 ? amount : Math.min(hand.getCount(), hand.getMaxStackSize());
         if (count > hand.getCount()) {
             EconomySounds.failure(player);
-            source.sendFailure(Component.literal("You only have " + hand.getCount() + ".").withStyle(ChatFormatting.RED));
+            source.sendFailure(t.tr("economycraft.command.auction.error.only_have", hand.getCount()).withStyle(ChatFormatting.RED));
             return 0;
         }
 
         AuctionManager auctions = EconomyCraft.getManager(source.getServer()).getAuctions();
         if (auctions.hasReachedLimit(player.getUUID())) {
             EconomySounds.failure(player);
-            source.sendFailure(Component.literal("You have reached your limit of "
-                    + auctions.getEffectiveLimit(player.getUUID()) + " active listing(s).").withStyle(ChatFormatting.RED));
+            source.sendFailure(t.tr("economycraft.auction.error.limit_reached", auctions.getEffectiveLimit(player.getUUID())).withStyle(ChatFormatting.RED));
             return 0;
         }
         AuctionListing listing = new AuctionListing();
@@ -749,9 +746,7 @@ public final class EconomyCommands {
 
         long tax = MoneyMath.tax(price);
 
-        Component msg = Component.literal("Listed item for " + EconomyCraft.formatMoneyChat(price) +
-                        (tax > 0 ? " (buyers pay " + EconomyCraft.formatMoneyChat(price + tax) + ")" : ""))
-                .withStyle(ChatFormatting.GREEN);
+        Component msg = CommandTexts.listedItem(t, price, tax);
 
         EconomySounds.success(player);
         player.sendSystemMessage(msg);
@@ -779,8 +774,9 @@ public final class EconomyCommands {
     }
 
     private static int openShop(ServerPlayer player, CommandSourceStack source, @Nullable String category) {
+        Translator t = Translations.of(source);
         if (!EconomyConfig.get().shop.enabled) {
-            source.sendFailure(Component.literal("Shop is disabled.").withStyle(ChatFormatting.RED));
+            source.sendFailure(t.tr("economycraft.shop.error.disabled").withStyle(ChatFormatting.RED));
             return 0;
         }
         EconomyManager manager = EconomyCraft.getManager(source.getServer());
@@ -790,14 +786,15 @@ public final class EconomyCommands {
         } catch (Exception e) {
             LOGGER.error("[EconomyCraft] Failed to open /shop for {} (category={})",
                     player.getDisplayName().getString(), category, e);
-            source.sendFailure(Component.literal("Failed to open shop. Check server logs."));
+            source.sendFailure(t.tr("economycraft.command.shop.open_failed"));
             return 0;
         }
     }
 
     private static int searchShop(ServerPlayer player, String query, CommandSourceStack source) {
+        Translator t = Translations.of(source);
         if (!EconomyConfig.get().shop.enabled) {
-            source.sendFailure(Component.literal("Shop is disabled.").withStyle(ChatFormatting.RED));
+            source.sendFailure(t.tr("economycraft.shop.error.disabled").withStyle(ChatFormatting.RED));
             return 0;
         }
         try {
@@ -805,7 +802,7 @@ public final class EconomyCommands {
             return 1;
         } catch (Exception e) {
             LOGGER.error("[EconomyCraft] Failed to search /shop for {}", player.getDisplayName().getString(), e);
-            source.sendFailure(Component.literal("Failed to open shop. Check server logs."));
+            source.sendFailure(t.tr("economycraft.command.shop.open_failed"));
             return 0;
         }
     }
@@ -837,8 +834,9 @@ public final class EconomyCommands {
     }
 
     private static int openOrders(ServerPlayer player, CommandSourceStack source) {
+        Translator t = Translations.of(source);
         if (!EconomyConfig.get().orders.enabled) {
-            source.sendFailure(Component.literal("Orders are disabled.").withStyle(ChatFormatting.RED));
+            source.sendFailure(t.tr("economycraft.orders.error.disabled").withStyle(ChatFormatting.RED));
             return 0;
         }
         try {
@@ -846,16 +844,16 @@ public final class EconomyCommands {
             return 1;
         } catch (Exception e) {
             LOGGER.error("[EconomyCraft] Failed to open /orders for {}", player.getDisplayName().getString(), e);
-            source.sendFailure(Component.literal("Failed to open orders. Check server logs."));
+            source.sendFailure(t.tr("economycraft.command.orders.open_failed"));
             return 0;
         }
     }
 
     private static int requestItem(ServerPlayer player, ItemInput input, int amount, long price, CommandSourceStack source) {
+        Translator t = Translations.of(source);
         if (price > EconomyManager.maxBalance()) {
             EconomySounds.failure(player);
-            source.sendFailure(Component.literal("Price can't be more than "
-                    + EconomyCraft.formatMoneyChat(EconomyManager.maxBalance()) + ".").withStyle(ChatFormatting.RED));
+            source.sendFailure(t.tr("economycraft.command.error.price_too_high", EconomyCraft.formatMoneyChat(EconomyManager.maxBalance())).withStyle(ChatFormatting.RED));
             return 0;
         }
         ItemStack item;
@@ -863,35 +861,32 @@ public final class EconomyCommands {
             item = ItemArgumentCompat.createItemStack(input, 1);
         } catch (CommandSyntaxException e) {
             EconomySounds.failure(player);
-            source.sendFailure(Component.literal("Invalid item").withStyle(ChatFormatting.RED));
+            source.sendFailure(t.tr("economycraft.command.error.invalid_item").withStyle(ChatFormatting.RED));
             return 0;
         }
         EconomyManager eco = EconomyCraft.getManager(source.getServer());
         OrderManager orders = eco.getOrders();
         if (orders.hasReachedLimit(player.getUUID())) {
             EconomySounds.failure(player);
-            source.sendFailure(Component.literal("You have reached your limit of "
-                    + orders.getEffectiveLimit(player.getUUID()) + " active order request(s).").withStyle(ChatFormatting.RED));
+            source.sendFailure(t.tr("economycraft.orders.error.limit_reached", orders.getEffectiveLimit(player.getUUID())).withStyle(ChatFormatting.RED));
             return 0;
         }
         int maxAmount = Inventory.INVENTORY_SIZE * item.getMaxStackSize();
         if (amount > maxAmount) {
             EconomySounds.failure(player);
-            source.sendFailure(Component.literal("Amount exceeds " + Inventory.INVENTORY_SIZE + " stacks (max " + maxAmount + ")").withStyle(ChatFormatting.RED));
+            source.sendFailure(t.tr("economycraft.command.orders.error.amount_exceeds", Inventory.INVENTORY_SIZE, maxAmount).withStyle(ChatFormatting.RED));
             return 0;
         }
 
         OrderRequest r = OrderFulfillment.createEscrowedRequest(eco, player.getUUID(), item, amount, price);
         if (r == null) {
             EconomySounds.failure(player);
-            source.sendFailure(Component.literal("You can't afford to reserve " + EconomyCraft.formatMoneyChat(price)).withStyle(ChatFormatting.RED));
+            source.sendFailure(t.tr("economycraft.orders.error.cant_afford", EconomyCraft.formatMoneyChat(price)).withStyle(ChatFormatting.RED));
             return 0;
         }
         long tax = MoneyMath.tax(price);
 
-        Component msg = Component.literal("Created request" +
-                (tax > 0 ? " (fulfiller receives " + EconomyCraft.formatMoneyChat(price - tax) + ")" : ""))
-                .withStyle(ChatFormatting.GREEN);
+        Component msg = CommandTexts.createdRequest(t, price, tax);
         EconomySounds.success(player);
         player.sendSystemMessage(msg);
 
@@ -909,8 +904,9 @@ public final class EconomyCommands {
     }
 
     private static int searchOrders(ServerPlayer player, String query, CommandSourceStack source) {
+        Translator t = Translations.of(source);
         if (!EconomyConfig.get().orders.enabled) {
-            source.sendFailure(Component.literal("Orders are disabled.").withStyle(ChatFormatting.RED));
+            source.sendFailure(t.tr("economycraft.orders.error.disabled").withStyle(ChatFormatting.RED));
             return 0;
         }
         try {
@@ -918,7 +914,7 @@ public final class EconomyCommands {
             return 1;
         } catch (Exception e) {
             LOGGER.error("[EconomyCraft] Failed to search /orders for {}", player.getDisplayName().getString(), e);
-            source.sendFailure(Component.literal("Failed to open orders. Check server logs."));
+            source.sendFailure(t.tr("economycraft.command.orders.open_failed"));
             return 0;
         }
     }
@@ -929,19 +925,20 @@ public final class EconomyCommands {
     }
 
     private static int daily(ServerPlayer player, CommandSourceStack source) {
+        Translator t = Translations.of(source);
         EconomyManager manager = EconomyCraft.getManager(source.getServer());
         boolean alreadyClaimed = manager.hasClaimedDailyToday(player.getUUID());
         if (manager.claimDaily(player.getUUID())) {
             EconomySounds.dailyReward(player);
-            Component msg = Component.literal("Claimed " + EconomyCraft.formatMoneyChat(EconomyConfig.get().economy.dailyReward))
+            Component msg = t.tr("economycraft.daily.claimed", EconomyCraft.formatMoneyChat(EconomyConfig.get().economy.dailyReward))
                     .withStyle(ChatFormatting.GREEN);
             player.sendSystemMessage(msg);
         } else if (alreadyClaimed) {
             EconomySounds.failure(player);
-            source.sendFailure(Component.literal("Already claimed today").withStyle(ChatFormatting.RED));
+            source.sendFailure(t.tr("economycraft.command.daily.error.already_claimed").withStyle(ChatFormatting.RED));
         } else {
             EconomySounds.failure(player);
-            source.sendFailure(Component.literal("Daily reward could not be added to your balance")
+            source.sendFailure(t.tr("economycraft.command.daily.error.max_balance")
                     .withStyle(ChatFormatting.RED));
         }
         return 1;
@@ -953,12 +950,13 @@ public final class EconomyCommands {
     }
 
     private static int openTransactions(ServerPlayer player, CommandSourceStack source) {
+        Translator t = Translations.of(source);
         try {
             TransactionsUi.open(player);
             return 1;
         } catch (Exception e) {
             LOGGER.error("[EconomyCraft] Failed to open /transactions for {}", player.getDisplayName().getString(), e);
-            source.sendFailure(Component.literal("Failed to open transactions. Check server logs."));
+            source.sendFailure(t.tr("economycraft.command.transactions.open_failed"));
             return 0;
         }
     }

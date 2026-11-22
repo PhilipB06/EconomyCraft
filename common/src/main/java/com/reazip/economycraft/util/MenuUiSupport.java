@@ -2,13 +2,14 @@ package com.reazip.economycraft.util;
 
 import com.reazip.economycraft.EconomyCraft;
 import com.reazip.economycraft.EconomyManager;
-import it.unimi.dsi.fastutil.objects.Object2IntMap;
+import com.reazip.economycraft.api.v1.Translations;
+import com.reazip.economycraft.api.v1.Translator;
 import net.minecraft.ChatFormatting;
-import net.minecraft.core.Holder;
 import net.minecraft.core.NonNullList;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
+import net.minecraft.network.protocol.game.ClientboundContainerClosePacket;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.Container;
@@ -24,13 +25,13 @@ import net.minecraft.world.item.Items;
 import net.minecraft.world.item.component.ItemContainerContents;
 import net.minecraft.world.item.component.ItemLore;
 import net.minecraft.world.item.component.ResolvableProfile;
-import net.minecraft.world.item.enchantment.Enchantment;
-import net.minecraft.world.item.enchantment.ItemEnchantments;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.function.BiFunction;
@@ -50,52 +51,127 @@ public final class MenuUiSupport {
     public static final int ROW_CONFIRM = 6;
 
     private static final int SLOT_SIZE = 18;
+    private static final Map<ServerPlayer, Integer> PENDING_CLOSES = new LinkedHashMap<>();
     private static final int GRID_LEFT = 8;
     private static final int GRID_TOP = 18;
     private static final int CONFIRM_ROW_Y = 20;
 
-    public static void openMenu(ServerPlayer player, String title, BiFunction<Integer, Inventory, AbstractContainerMenu> factory) {
-        player.openMenu(new MenuProvider() {
-            @Override
-            public Component getDisplayName() {
-                return Component.literal(title);
-            }
-
-            @Override
-            public AbstractContainerMenu createMenu(int id, Inventory inv, Player p) {
-                return factory.apply(id, inv);
-            }
-        });
+    public static Translator translator(ServerPlayer player) {
+        return Translations.of(player);
     }
 
-    public static ItemStack button(Item item, String name, ChatFormatting color, Component... lore) {
+    public static void openMenu(ServerPlayer player, Component title, BiFunction<Integer, Inventory, AbstractContainerMenu> factory) {
+        Integer pendingClose = PENDING_CLOSES.remove(player);
+        int closedId = pendingClose != null ? pendingClose : -1;
+        if (player.containerMenu != player.inventoryMenu) {
+            closedId = player.containerMenu.containerId;
+            player.doCloseContainer();
+        }
+        boolean opened = false;
+        try {
+            opened = player.openMenu(new MenuProvider() {
+                @Override
+                public Component getDisplayName() {
+                    return title;
+                }
+
+                @Override
+                public AbstractContainerMenu createMenu(int id, Inventory inv, Player p) {
+                    return factory.apply(id, inv);
+                }
+            }).isPresent();
+        } finally {
+            if (!opened && closedId >= 0) {
+                player.connection.send(new ClientboundContainerClosePacket(closedId));
+            }
+        }
+    }
+
+    public static void close(ServerPlayer player) {
+        if (player.containerMenu != player.inventoryMenu) {
+            PENDING_CLOSES.putIfAbsent(player, player.containerMenu.containerId);
+            player.doCloseContainer();
+        } else if (!PENDING_CLOSES.containsKey(player)) {
+            player.closeContainer();
+        }
+    }
+
+    public static void flushPendingCloses() {
+        if (PENDING_CLOSES.isEmpty()) return;
+        Map<ServerPlayer, Integer> pending = new LinkedHashMap<>(PENDING_CLOSES);
+        PENDING_CLOSES.clear();
+        for (Map.Entry<ServerPlayer, Integer> entry : pending.entrySet()) {
+            ServerPlayer player = entry.getKey();
+            if (player.hasDisconnected() || player.containerMenu != player.inventoryMenu) continue;
+            player.connection.send(new ClientboundContainerClosePacket(entry.getValue()));
+        }
+    }
+
+    @Deprecated
+    public static void openMenu(ServerPlayer player, String title, BiFunction<Integer, Inventory, AbstractContainerMenu> factory) {
+        openMenu(player, Component.literal(title), factory);
+    }
+
+    public static Component buttonName(Component name, ChatFormatting color) {
+        return name.copy().withStyle(s -> s.withItalic(false).withBold(true).withColor(color));
+    }
+
+    public static ItemStack button(Item item, Component name, ChatFormatting color, Component... lore) {
         return button(new ItemStack(item), name, color, lore);
     }
 
-    public static ItemStack button(ItemStack stack, String name, ChatFormatting color, Component... lore) {
-        stack.set(DataComponents.CUSTOM_NAME, Component.literal(name)
-                .withStyle(s -> s.withItalic(false).withBold(true).withColor(color)));
+    public static ItemStack button(ItemStack stack, Component name, ChatFormatting color, Component... lore) {
+        stack.set(DataComponents.CUSTOM_NAME, buttonName(name, color));
         if (lore.length > 0) {
             stack.set(DataComponents.LORE, new ItemLore(List.of(lore)));
         }
         return stack;
     }
 
+    @Deprecated
+    public static ItemStack button(Item item, String name, ChatFormatting color, Component... lore) {
+        return button(new ItemStack(item), Component.literal(name), color, lore);
+    }
+
+    @Deprecated
+    public static ItemStack button(ItemStack stack, String name, ChatFormatting color, Component... lore) {
+        return button(stack, Component.literal(name), color, lore);
+    }
+
+    public static Component hint(Component text) {
+        return text.copy().withStyle(s -> s.withItalic(false).withColor(ChatFormatting.GRAY));
+    }
+
+    @Deprecated
     public static Component hint(String text) {
-        return Component.literal(text).withStyle(s -> s.withItalic(false).withColor(ChatFormatting.GRAY));
+        return hint(Component.literal(text));
     }
 
+    public static Component italicHint(Component text) {
+        return text.copy().withStyle(s -> s.withItalic(true).withColor(ChatFormatting.DARK_GRAY));
+    }
+
+    @Deprecated
     public static Component italicHint(String text) {
-        return Component.literal(text).withStyle(s -> s.withItalic(true).withColor(ChatFormatting.DARK_GRAY));
+        return italicHint(Component.literal(text));
     }
 
+    public static Component line(Component text, ChatFormatting color) {
+        return text.copy().withStyle(s -> s.withItalic(false).withColor(color));
+    }
+
+    @Deprecated
     public static Component line(String text, ChatFormatting color) {
-        return Component.literal(text).withStyle(s -> s.withItalic(false).withColor(color));
+        return line(Component.literal(text), color);
+    }
+
+    public static Component noPermission(Translator t) {
+        return line(t.tr("economycraft.common.error.no_permission"), ChatFormatting.RED);
     }
 
     public static void denyPermission(ServerPlayer player) {
         EconomySounds.failure(player);
-        player.sendSystemMessage(line("You don't have permission for that.", ChatFormatting.RED));
+        player.sendSystemMessage(noPermission(Translations.of(player)));
     }
 
     public static boolean checkOrDeny(ServerPlayer player, boolean allowed) {
@@ -103,37 +179,81 @@ public final class MenuUiSupport {
         return allowed;
     }
 
-    public static Component toggleOption(String label, boolean active) {
-        return Component.literal("• " + label).withStyle(s -> s.withItalic(false).withBold(active)
+    public static Component toggleOption(Component label, boolean active) {
+        return Component.literal("• ").append(label).withStyle(s -> s.withItalic(false).withBold(active)
                 .withColor(active ? ChatFormatting.WHITE : ChatFormatting.GRAY));
     }
 
+    @Deprecated
+    public static Component toggleOption(String label, boolean active) {
+        return toggleOption(Component.literal(label), active);
+    }
+
+    public static ItemStack backButton(Translator t) {
+        return button(Items.BARRIER, t.tr("economycraft.common.button.back"), ChatFormatting.DARK_RED);
+    }
+
+    @Deprecated
     public static ItemStack backButton() {
-        return button(Items.BARRIER, "Back", ChatFormatting.DARK_RED);
+        return backButton(Translations.serverDefault());
     }
 
+    public static ItemStack closeButton(Translator t) {
+        return button(Items.BARRIER, t.tr("economycraft.common.button.close"), ChatFormatting.DARK_RED);
+    }
+
+    @Deprecated
     public static ItemStack closeButton() {
-        return button(Items.BARRIER, "Close", ChatFormatting.DARK_RED);
+        return closeButton(Translations.serverDefault());
     }
 
+    public static ItemStack cancelButton(Translator t) {
+        return button(ItemsCompat.redStainedGlassPane(), t.tr("economycraft.common.button.cancel"), ChatFormatting.DARK_RED);
+    }
+
+    @Deprecated
     public static ItemStack cancelButton() {
-        return button(ItemsCompat.redStainedGlassPane(), "Cancel", ChatFormatting.DARK_RED);
+        return cancelButton(Translations.serverDefault());
     }
 
-    public static ItemStack confirmButton(String name, Component... lore) {
+    public static ItemStack confirmButton(Component name, Component... lore) {
         return button(ItemsCompat.limeStainedGlassPane(), name, ChatFormatting.GREEN, lore);
     }
 
+    @Deprecated
+    public static ItemStack confirmButton(String name, Component... lore) {
+        return confirmButton(Component.literal(name), lore);
+    }
+
+    public static ItemStack prevPageButton(Translator t) {
+        return button(Items.ARROW, t.tr("economycraft.common.button.previous_page"), ChatFormatting.WHITE);
+    }
+
+    @Deprecated
     public static ItemStack prevPageButton() {
-        return button(Items.ARROW, "Previous page", ChatFormatting.WHITE);
+        return prevPageButton(Translations.serverDefault());
     }
 
+    public static ItemStack nextPageButton(Translator t) {
+        return button(Items.ARROW, t.tr("economycraft.common.button.next_page"), ChatFormatting.WHITE);
+    }
+
+    @Deprecated
     public static ItemStack nextPageButton() {
-        return button(Items.ARROW, "Next page", ChatFormatting.WHITE);
+        return nextPageButton(Translations.serverDefault());
     }
 
+    public static Component pageLabel(Translator t, int page, int totalPages) {
+        return t.tr("economycraft.common.page", page + 1, Math.max(1, totalPages));
+    }
+
+    public static ItemStack pageIndicator(Translator t, int page, int totalPages) {
+        return button(Items.PAPER, pageLabel(t, page, totalPages), ChatFormatting.WHITE);
+    }
+
+    @Deprecated
     public static ItemStack pageIndicator(int page, int totalPages) {
-        return button(Items.PAPER, "Page " + (page + 1) + "/" + Math.max(1, totalPages), ChatFormatting.WHITE);
+        return pageIndicator(Translations.serverDefault(), page, totalPages);
     }
 
     public static ItemStack filler() {
@@ -160,13 +280,23 @@ public final class MenuUiSupport {
         fillEmpty(container, 0, container.getContainerSize());
     }
 
-    public static ItemStack clearSearchButton(String query) {
-        return button(ItemsCompat.redStainedGlassPane(), "Clear search", ChatFormatting.RED,
-                hint("Showing: " + query));
+    public static ItemStack clearSearchButton(Translator t, String query) {
+        return button(ItemsCompat.redStainedGlassPane(), t.tr("economycraft.common.button.clear_search"), ChatFormatting.RED,
+                hint(t.tr("economycraft.common.search.showing", query)));
     }
 
+    @Deprecated
+    public static ItemStack clearSearchButton(String query) {
+        return clearSearchButton(Translations.serverDefault(), query);
+    }
+
+    public static ItemStack searchButton(Translator t) {
+        return button(Items.COMPASS, t.tr("economycraft.common.button.search"), ChatFormatting.GREEN);
+    }
+
+    @Deprecated
     public static ItemStack searchButton() {
-        return button(Items.COMPASS, "Search", ChatFormatting.GREEN);
+        return searchButton(Translations.serverDefault());
     }
 
     public static int totalPages(int size, int perPage) {
@@ -193,17 +323,50 @@ public final class MenuUiSupport {
         return itemCount == 0 ? 2 : 6;
     }
 
+    public static Component labeledValue(Translator t, Component label, String value, ChatFormatting labelColor) {
+        return labeledValues(t, label, labelColor, value);
+    }
+
+    public static Component labeledValues(Translator t, Component label, ChatFormatting labelColor, String... values) {
+        Component[] components = new Component[values.length];
+        for (int i = 0; i < values.length; i++) components[i] = Component.literal(values[i]);
+        return appendValues(labelPrefix(t, label, labelColor), components);
+    }
+
+    public static Component labeledValue(Translator t, Component label, Component value, ChatFormatting labelColor) {
+        return appendValues(labelPrefix(t, label, labelColor), value);
+    }
+
+    public static Component labeledValues(Translator t, Component label, ChatFormatting labelColor, Component first, Component... rest) {
+        Component[] components = new Component[rest.length + 1];
+        components[0] = first;
+        System.arraycopy(rest, 0, components, 1, rest.length);
+        return appendValues(labelPrefix(t, label, labelColor), components);
+    }
+
+    private static MutableComponent labelPrefix(Translator t, Component label, ChatFormatting labelColor) {
+        return t.tr("economycraft.common.label", label).withStyle(s -> s.withItalic(false).withColor(labelColor));
+    }
+
+    @Deprecated
     public static Component labeledValue(String label, String value, ChatFormatting labelColor) {
         return labeledValues(label, labelColor, value);
     }
 
+    @Deprecated
     public static Component labeledValues(String label, ChatFormatting labelColor, String... values) {
-        MutableComponent line = Component.literal(label + ": ").withStyle(s -> s.withItalic(false).withColor(labelColor));
+        Component[] components = new Component[values.length];
+        for (int i = 0; i < values.length; i++) components[i] = Component.literal(values[i]);
+        return appendValues(Component.literal(label + ": ")
+                .withStyle(s -> s.withItalic(false).withColor(labelColor)), components);
+    }
+
+    private static Component appendValues(MutableComponent line, Component... values) {
         for (int i = 0; i < values.length; i++) {
             if (i > 0) {
                 line.append(Component.literal(" | ").withStyle(s -> s.withItalic(false).withColor(ChatFormatting.DARK_GRAY)));
             }
-            line.append(Component.literal(values[i]).withStyle(s -> s.withItalic(false).withColor(VALUE_COLOR)));
+            line.append(values[i].copy().withStyle(s -> s.withItalic(false).withColor(VALUE_COLOR)));
         }
         return line;
     }
@@ -217,23 +380,49 @@ public final class MenuUiSupport {
         return joined;
     }
 
-    public static Component balanceLore(long balance) {
-        return balanceLore("Balance", balance);
+    public static Component balanceLore(Translator t, long balance) {
+        return balanceLore(t, t.tr("economycraft.common.balance"), balance);
     }
 
+    public static Component balanceLore(Translator t, Component label, long amount) {
+        return moneyLore(t.tr("economycraft.common.label", label), EconomyCraft.formatMoney(amount));
+    }
+
+    @Deprecated
+    public static Component balanceLore(long balance) {
+        return balanceLore(Translations.serverDefault(), balance);
+    }
+
+    @Deprecated
     public static Component balanceLore(String label, long amount) {
-        return Component.literal(label + ": ")
+        return moneyLore(Component.literal(label + ": "), EconomyCraft.formatMoney(amount));
+    }
+
+    public static Component moneyWithTax(Translator t, long amount, long tax, boolean taxAdded) {
+        String money = EconomyCraft.formatMoney(amount);
+        if (tax <= 0) return Component.literal(money);
+        return t.tr(taxAdded ? "economycraft.common.money.plus_tax" : "economycraft.common.money.minus_tax",
+                money, EconomyCraft.formatMoney(tax));
+    }
+
+    public static Component moneyLore(MutableComponent label, String money) {
+        return label
                 .withStyle(s -> s.withItalic(false).withColor(BALANCE_LABEL_COLOR))
-                .append(Component.literal(EconomyCraft.formatMoney(amount))
+                .append(Component.literal(money)
                         .withStyle(s -> s.withItalic(false).withColor(BALANCE_VALUE_COLOR)));
     }
 
     public static ItemStack createBalanceItem(ServerPlayer player) {
         EconomyManager eco = EconomyCraft.getManager(player.level().getServer());
-        return createBalanceItem(eco, player.getUUID(), player, IdentityCompat.of(player).name());
+        return createBalanceItem(Translations.of(player), eco, player.getUUID(), player, IdentityCompat.of(player).name());
     }
 
+    @Deprecated
     public static ItemStack createBalanceItem(EconomyManager eco, UUID playerId, @Nullable ServerPlayer player, @Nullable String name) {
+        return createBalanceItem(Translations.serverDefault(), eco, playerId, player, name);
+    }
+
+    public static ItemStack createBalanceItem(Translator t, EconomyManager eco, UUID playerId, @Nullable ServerPlayer player, @Nullable String name) {
         if (player == null && (name == null || name.isBlank())) return ItemStack.EMPTY;
 
         ItemStack head = new ItemStack(Items.PLAYER_HEAD);
@@ -244,7 +433,7 @@ public final class MenuUiSupport {
         long balance = eco.getBalance(playerId, true);
         String displayName = player != null ? IdentityCompat.of(player).name() : name;
         head.set(DataComponents.CUSTOM_NAME, Component.literal(displayName).withStyle(s -> s.withItalic(false).withBold(true).withColor(BALANCE_NAME_COLOR)));
-        head.set(DataComponents.LORE, new ItemLore(List.of(balanceLore(balance))));
+        head.set(DataComponents.LORE, new ItemLore(List.of(balanceLore(t, balance))));
         return head;
     }
 
@@ -333,32 +522,16 @@ public final class MenuUiSupport {
     }
 
     public static boolean matchesSearch(ItemStack stack, @Nullable String query) {
-        if (query == null || query.isBlank()) return true;
-        String q = query.trim().toLowerCase(Locale.ROOT);
-        if (stackMatches(stack, q)) return true;
-        ItemContainerContents contents = stack.get(DataComponents.CONTAINER);
-        if (contents != null) {
-            NonNullList<ItemStack> items = NonNullList.withSize(27, ItemStack.EMPTY);
-            contents.copyInto(items);
-            for (ItemStack inner : items) {
-                if (!inner.isEmpty() && stackMatches(inner, q)) return true;
-            }
-        }
-        return false;
+        return ItemSearch.of(query).matches(stack);
     }
 
-    private static boolean stackMatches(ItemStack stack, String lowerQuery) {
-        if (stack.getHoverName().getString().toLowerCase(Locale.ROOT).contains(lowerQuery)) return true;
-        return enchantmentsMatch(stack.get(DataComponents.ENCHANTMENTS), lowerQuery)
-                || enchantmentsMatch(stack.get(DataComponents.STORED_ENCHANTMENTS), lowerQuery);
+    public static boolean itemIdMatches(ItemStack stack, String lowerQuery) {
+        return idMatches(TransactionItems.keyOf(stack), lowerQuery);
     }
 
-    private static boolean enchantmentsMatch(@Nullable ItemEnchantments enchantments, String lowerQuery) {
-        if (enchantments == null) return false;
-        for (Object2IntMap.Entry<Holder<Enchantment>> e : enchantments.entrySet()) {
-            if (e.getKey().value().description().getString().toLowerCase(Locale.ROOT).contains(lowerQuery)) return true;
-        }
-        return false;
+    public static boolean idMatches(@Nullable String id, String query) {
+        if (id == null || query == null || query.isBlank()) return false;
+        return id.toLowerCase(Locale.ROOT).contains(query.trim().toLowerCase(Locale.ROOT));
     }
 
     public static void copyContainerContents(ItemStack stack, Container target, int slots) {

@@ -13,6 +13,8 @@ import com.reazip.economycraft.util.IdentityCompat;
 import com.reazip.economycraft.util.EconomySounds;
 import com.reazip.economycraft.util.PlayerLimitOverrides;
 import com.reazip.economycraft.util.SequentialIdAllocator;
+import com.reazip.economycraft.api.v1.Translations;
+import com.reazip.economycraft.api.v1.Translator;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
@@ -111,20 +113,18 @@ public class AuctionManager {
         ServerPlayer seller = server.getPlayerList().getPlayer(sellerId);
         if (seller == null) return;
 
+        Translator t = Translations.of(seller);
         ItemStack stack = listing.item;
         int amount = (stack == null || stack.isEmpty()) ? 0 : stack.getCount();
-        String itemName = (stack == null || stack.isEmpty())
-                ? "item"
-                : stack.getHoverName().getString();
+        Component itemName = (stack == null || stack.isEmpty())
+                ? t.tr("economycraft.auction.item_fallback")
+                : Translations.itemName(stack);
 
         String buyerName = IdentityCompat.of(buyer).name();
         long price = listing.price;
 
-        Component msg = Component.literal(
-                "Sold " + amount + "x " + itemName +
-                        " to " + buyerName +
-                        " for " + EconomyCraft.formatMoneyChat(price)
-        ).withStyle(ChatFormatting.GREEN);
+        Component msg = t.tr("economycraft.auction.message.sold", amount, itemName, buyerName,
+                EconomyCraft.formatMoneyChat(price)).withStyle(ChatFormatting.GREEN);
 
         EconomySounds.moneyReceived(seller);
         seller.sendSystemMessage(msg);

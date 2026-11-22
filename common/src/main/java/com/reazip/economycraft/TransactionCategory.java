@@ -1,6 +1,10 @@
 package com.reazip.economycraft;
 
+import com.reazip.economycraft.api.v1.Translator;
 import com.reazip.economycraft.util.TransactionEntry;
+import net.minecraft.network.chat.Component;
+
+import java.util.Locale;
 
 public enum TransactionCategory {
     ALL("All"),
@@ -17,6 +21,11 @@ public enum TransactionCategory {
         this.label = label;
     }
 
+    public Component label(Translator t) {
+        return t.tr("economycraft.transactions.category." + name().toLowerCase(Locale.ROOT));
+    }
+
+    @Deprecated
     public String label() {
         return label;
     }

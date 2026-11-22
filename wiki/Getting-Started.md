@@ -40,6 +40,8 @@ server.execute(() -> {
 });
 ```
 
+`Translations` and `Translator` also work from other threads.
+
 ---
 
 ## Services

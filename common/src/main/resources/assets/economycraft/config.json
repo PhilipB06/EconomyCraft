@@ -12,6 +12,10 @@
     "currency_name": "",
     "scoreboard_enabled": true
   },
+  "language": {
+    "default_language": "en_us",
+    "force_language": false
+  },
   "commands": {
     "standalone": true,
     "standalone_admin": false

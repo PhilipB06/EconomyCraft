@@ -6,6 +6,7 @@ import com.reazip.economycraft.api.v1.BalanceChangeEvent;
 import com.reazip.economycraft.api.v1.BalanceMutationType;
 import com.reazip.economycraft.api.v1.MutationSource;
 import com.reazip.economycraft.api.v1.PaymentResult;
+import com.reazip.economycraft.api.v1.Translations;
 import com.reazip.economycraft.util.TransactionLogWriter;
 import com.reazip.economycraft.util.WebhookNotifier;
 
@@ -86,33 +87,15 @@ final class TransactionLogger {
     private static String toMessage(BalanceChangeEvent event, String playerName, String counterpartyName, String source) {
         String player = playerName != null ? playerName : event.playerId().toString();
         String counterparty = counterpartyName != null ? counterpartyName
-                : event.counterpartyId().map(UUID::toString).orElse("someone");
-        String suffix = source != null ? " (" + source + ")" : "";
-
-        return switch (event.type()) {
-            case ADD -> player + " received " + EconomyCraft.signedMoney(event.difference())
-                    + ", balance now " + EconomyCraft.formatMoney(event.newBalance()) + suffix;
-            case REMOVE -> player + " lost " + EconomyCraft.signedMoney(event.difference())
-                    + ", balance now " + EconomyCraft.formatMoney(event.newBalance()) + suffix;
-            case SET -> player + "'s balance was set to " + EconomyCraft.formatMoney(event.newBalance()) + suffix;
-            case PAYMENT_SENT -> player + " paid " + EconomyCraft.formatMoney(-event.difference())
-                    + " to " + counterparty + suffix;
-            case PAYMENT_RECEIVED -> player + " received " + EconomyCraft.formatMoney(event.difference())
-                    + " from " + counterparty + suffix;
-        };
+                : event.counterpartyId().map(UUID::toString).orElse(null);
+        return WebhookTexts.balanceChange(Translations.serverDefault(), event.type(), player, counterparty,
+                event.difference(), event.newBalance(), source);
     }
 
     private static String toTransferMessage(PaymentResult result, String senderName, String receiverName, String source) {
         String sender = senderName != null ? senderName : result.senderId().toString();
         String receiver = receiverName != null ? receiverName : result.receiverId().toString();
-        String suffix = source != null ? " (" + source + ")" : "";
-        long debit = result.amount();
-        long credit = result.receiverDifference();
-
-        String message = sender + " paid " + EconomyCraft.formatMoney(debit) + " to " + receiver;
-        if (credit != debit) {
-            message += ", who received " + EconomyCraft.formatMoney(credit);
-        }
-        return message + suffix;
+        return WebhookTexts.transfer(Translations.serverDefault(), sender, receiver, result.amount(),
+                result.receiverDifference(), source);
     }
 }

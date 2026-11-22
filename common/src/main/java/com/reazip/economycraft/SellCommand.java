@@ -3,10 +3,10 @@ package com.reazip.economycraft;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.mojang.brigadier.context.CommandContext;
 import com.mojang.logging.LogUtils;
+import com.reazip.economycraft.api.v1.Translations;
+import com.reazip.economycraft.sell.SellTexts;
 import com.reazip.economycraft.sell.SellUi;
-import net.minecraft.ChatFormatting;
 import net.minecraft.commands.CommandSourceStack;
-import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import org.slf4j.Logger;
 
@@ -27,7 +27,7 @@ public final class SellCommand {
         try {
             player = source.getPlayerOrException();
         } catch (Exception e) {
-            source.sendFailure(Component.literal("Only players can use this command.").withStyle(ChatFormatting.RED));
+            source.sendFailure(SellTexts.playersOnly(Translations.of(source)));
             return 0;
         }
 
@@ -36,7 +36,7 @@ public final class SellCommand {
             return 1;
         } catch (Exception e) {
             LOGGER.error("[EconomyCraft] Failed to open /sell for {}", player.getDisplayName().getString(), e);
-            source.sendFailure(Component.literal("Failed to open sell menu. Check server logs."));
+            source.sendFailure(SellTexts.openFailed(Translations.of(source)));
             return 0;
         }
     }

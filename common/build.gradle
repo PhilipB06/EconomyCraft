@@ -13,6 +13,8 @@ architectury {
     common(platforms)
 }
 
+evaluationDependsOn(":api")
+
 // A handful of Minecraft classes were renamed between the last obfuscated version (1.21.11,
 // e.g. ClickType) and the unobfuscated 26.x line (e.g. ContainerInput). Everything else lives in
 // src/main/java; only the files that actually reference one of those renamed classes live here.
@@ -30,6 +32,9 @@ dependencies {
     minecraft "com.mojang:minecraft:${mcCoord}"
     implementation project(":api")
 
+    testImplementation "org.junit.jupiter:junit-jupiter:5.11.4"
+    testRuntimeOnly "org.junit.platform:junit-platform-launcher:1.11.4"
+
     if (tgt.obfuscated) {
         // 1.21.11 is obfuscated; common compiles against Mojang's official mappings and gets
         // remapped per-platform at build time (see fabric/neoforge transformProduction*).
@@ -40,5 +45,25 @@ dependencies {
     } else {
         // Fabric loader only for @Environment annotations
         implementation "net.fabricmc:fabric-loader:${rootProject.fabric_loader_version}"
+    }
+}
+
+test {
+    useJUnitPlatform()
+    def runDir = layout.buildDirectory.dir("test-run").get().asFile
+    workingDir = runDir
+    doFirst { runDir.mkdirs() }
+    systemProperty "economycraft.translationsDir",
+            file("src/main/resources/assets/economycraft/translations").absolutePath
+    if (tgt.obfuscated) {
+        def apiProject = project(":api")
+        def apiBuildDir = apiProject.layout.buildDirectory.get().asFile.toPath()
+        dependsOn apiProject.tasks.named("classes")
+        classpath = apiProject.sourceSets.main.output + classpath.filter { !it.toPath().startsWith(apiBuildDir) }
+    }
+    testLogging {
+        events "failed", "skipped"
+        exceptionFormat "full"
+        showStandardStreams = true
     }
 }

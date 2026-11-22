@@ -4,12 +4,15 @@ import com.reazip.economycraft.EconomyConfig;
 import com.reazip.economycraft.EconomyManager;
 import com.reazip.economycraft.HubUi;
 import com.reazip.economycraft.WebhookConfig;
+import com.reazip.economycraft.api.v1.TranslationsBootstrap;
 import com.reazip.economycraft.util.ClickKind;
 import com.reazip.economycraft.util.CompatMenu;
 import com.reazip.economycraft.util.EconomyPermissions;
 import com.reazip.economycraft.util.EconomyPermissions.Nodes;
 import com.reazip.economycraft.util.EconomySounds;
 import com.reazip.economycraft.util.MenuUiSupport;
+import com.reazip.economycraft.api.v1.Translations;
+import com.reazip.economycraft.api.v1.Translator;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
@@ -32,18 +35,21 @@ public final class AdminUi {
     private static final int RESET = 22;
 
     public static void open(ServerPlayer player, EconomyManager eco) {
+        Translator t = Translations.of(player);
         if (!MenuUiSupport.checkOrDeny(player, EconomyPermissions.hasAnyAdmin(player))) return;
-        MenuUiSupport.openMenu(player, "Admin", (id, inv) -> new AdminMenu(id, inv, player, eco));
+        MenuUiSupport.openMenu(player, t.tr("economycraft.admin.title"), (id, inv) -> new AdminMenu(id, inv, player, eco));
     }
 
     private static class AdminMenu extends CompatMenu {
         private final ServerPlayer viewer;
+        private final Translator t;
         private final EconomyManager eco;
         private final SimpleContainer container = new SimpleContainer(SIZE);
 
         AdminMenu(int id, Inventory inv, ServerPlayer viewer, EconomyManager eco) {
             super(MenuType.GENERIC_9x3, id);
             this.viewer = viewer;
+            this.t = Translations.of(viewer);
             this.eco = eco;
 
             for (Slot slot : MenuUiSupport.readOnlyGridSlots(container, SIZE)) {
@@ -59,36 +65,36 @@ public final class AdminUi {
             container.clearContent();
 
             if (EconomyPermissions.checkAdmin(viewer, Nodes.ADMIN_SHOP)) {
-                container.setItem(SHOP, MenuUiSupport.button(Items.EMERALD, "Shop", ChatFormatting.GREEN,
-                        MenuUiSupport.hint("Add, price and remove items."),
-                        MenuUiSupport.labeledValue("Items", String.valueOf(eco.getPrices().allEntries().size()),
+                container.setItem(SHOP, MenuUiSupport.button(Items.EMERALD, t.tr("economycraft.admin.shop.name"), ChatFormatting.GREEN,
+                        MenuUiSupport.hint(t.tr("economycraft.admin.shop.desc")),
+                        MenuUiSupport.labeledValue(t, t.tr("economycraft.admin.shop.items"), String.valueOf(eco.getPrices().allEntries().size()),
                                 MenuUiSupport.LABEL_PRIMARY_COLOR)));
             }
 
             if (EconomyPermissions.checkAdmin(viewer, Nodes.ADMIN_SETTINGS)) {
-                container.setItem(SETTINGS, MenuUiSupport.button(Items.COMPARATOR, "Settings", ChatFormatting.AQUA,
-                        MenuUiSupport.hint("Starting money, daily reward, tax,"),
-                        MenuUiSupport.hint("and which features are switched on.")));
+                container.setItem(SETTINGS, MenuUiSupport.button(Items.COMPARATOR, t.tr("economycraft.admin.settings.name"), ChatFormatting.AQUA,
+                        MenuUiSupport.hint(t.tr("economycraft.admin.settings.desc1")),
+                        MenuUiSupport.hint(t.tr("economycraft.admin.settings.desc2"))));
             }
 
             if (EconomyPermissions.checkAdmin(viewer, Nodes.ADMIN_PLAYERS)) {
-                container.setItem(PLAYERS, MenuUiSupport.button(Items.PLAYER_HEAD, "Players", ChatFormatting.GOLD,
-                        MenuUiSupport.hint("Give, take or set anyone's balance.")));
+                container.setItem(PLAYERS, MenuUiSupport.button(Items.PLAYER_HEAD, t.tr("economycraft.admin.players.name"), ChatFormatting.GOLD,
+                        MenuUiSupport.hint(t.tr("economycraft.admin.players.desc"))));
             }
 
             if (EconomyPermissions.checkAdmin(viewer, Nodes.ADMIN_RELOAD)) {
-                container.setItem(RELOAD, MenuUiSupport.button(Items.CLOCK, "Reload from disk", ChatFormatting.YELLOW,
-                        MenuUiSupport.hint("Re-reads config.json and prices.json."),
-                        MenuUiSupport.italicHint("Only needed after editing those files directly.")));
+                container.setItem(RELOAD, MenuUiSupport.button(Items.CLOCK, t.tr("economycraft.admin.reload.name"), ChatFormatting.YELLOW,
+                        MenuUiSupport.hint(t.tr("economycraft.admin.reload.desc1")),
+                        MenuUiSupport.italicHint(t.tr("economycraft.admin.reload.desc2"))));
             }
 
             if (EconomyPermissions.checkAdmin(viewer, Nodes.ADMIN_RESET)) {
-                container.setItem(RESET, MenuUiSupport.button(Items.TNT, "Reset Tools", ChatFormatting.DARK_RED,
-                        MenuUiSupport.hint("Wipe balances, listings and more."),
-                        MenuUiSupport.line("Destructive. Use with care.", ChatFormatting.RED)));
+                container.setItem(RESET, MenuUiSupport.button(Items.TNT, t.tr("economycraft.admin.reset.name"), ChatFormatting.DARK_RED,
+                        MenuUiSupport.hint(t.tr("economycraft.admin.reset.desc1")),
+                        MenuUiSupport.line(t.tr("economycraft.admin.reset.desc2"), ChatFormatting.RED)));
             }
 
-            container.setItem(BACK, MenuUiSupport.button(Items.NETHER_STAR, "Main menu", ChatFormatting.YELLOW));
+            container.setItem(BACK, MenuUiSupport.button(Items.NETHER_STAR, t.tr("economycraft.common.button.main_menu"), ChatFormatting.YELLOW));
 
             MenuUiSupport.fillBackground(container);
         }
@@ -121,10 +127,12 @@ public final class AdminUi {
                     if (EconomyPermissions.checkAdmin(viewer, Nodes.ADMIN_RELOAD)) {
                         EconomySounds.click(viewer);
                         EconomyConfig.load(viewer.level().getServer());
+                        TranslationsBootstrap.load(viewer.level().getServer());
+                        eco.refreshScoreboardTitle();
                         WebhookConfig.load(viewer.level().getServer());
                         eco.getPrices().reload();
                         AdminSettingsUi.applyRuntimeSettings(viewer.level().getServer());
-                        viewer.sendSystemMessage(Component.literal("Reloaded config.json, webhook.json and prices.json.")
+                        viewer.sendSystemMessage(t.tr("economycraft.admin.reload.done")
                                 .withStyle(ChatFormatting.GREEN));
                         render();
                     }

@@ -1,5 +1,10 @@
 package com.reazip.economycraft;
 
+import com.reazip.economycraft.api.v1.Translator;
+import net.minecraft.network.chat.Component;
+
+import java.util.Locale;
+
 public enum LeaderboardCategory {
     BALANCE("Top Balances", "Balance", "See who is richest on the server."),
     EARNED("Top Earners", "Earned", "Who has earned the most money, from any source."),
@@ -18,14 +23,37 @@ public enum LeaderboardCategory {
         this.hint = hint;
     }
 
+    private String key(String part) {
+        return "economycraft.leaderboard." + name().toLowerCase(Locale.ROOT) + "." + part;
+    }
+
+    public Component title(Translator t) {
+        return t.tr(key("title"));
+    }
+
+    public Component metricLabel(Translator t) {
+        return t.tr(key("metric"));
+    }
+
+    public Component hint(Translator t) {
+        return t.tr(key("hint"));
+    }
+
+    public Component empty(Translator t) {
+        return t.tr(key("empty"));
+    }
+
+    @Deprecated
     public String title() {
         return title;
     }
 
+    @Deprecated
     public String metricLabel() {
         return metricLabel;
     }
 
+    @Deprecated
     public String hint() {
         return hint;
     }

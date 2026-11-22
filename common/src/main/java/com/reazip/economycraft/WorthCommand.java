@@ -7,6 +7,8 @@ import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import com.reazip.economycraft.PriceRegistry.PriceEntry;
 import com.reazip.economycraft.shop.ShopDisplay;
 import com.reazip.economycraft.util.ItemArgumentCompat;
+import com.reazip.economycraft.api.v1.Translations;
+import com.reazip.economycraft.api.v1.Translator;
 import net.minecraft.ChatFormatting;
 import net.minecraft.commands.CommandBuildContext;
 import net.minecraft.commands.CommandSourceStack;
@@ -40,46 +42,45 @@ public final class WorthCommand {
 
         ItemStack hand = player.getMainHandItem();
         if (hand.isEmpty()) {
-            source.sendFailure(Component.literal("You are not holding any item.").withStyle(ChatFormatting.RED));
+            source.sendFailure(Translations.of(source).tr("economycraft.worth.error.empty_hand").withStyle(ChatFormatting.RED));
             return 0;
         }
 
-        return showWorth(source, hand, hand.getHoverName().getString(), 1);
+        return showWorth(source, hand, 1);
     }
 
     private static int worthItem(CommandSourceStack source, ItemInput input, int amount) {
+        Translator t = Translations.of(source);
         ItemStack stack;
         try {
             stack = ItemArgumentCompat.createItemStack(input, 1);
         } catch (CommandSyntaxException e) {
-            source.sendFailure(Component.literal("Invalid item").withStyle(ChatFormatting.RED));
+            source.sendFailure(t.tr("economycraft.command.error.invalid_item").withStyle(ChatFormatting.RED));
             return 0;
         }
 
-        return showWorth(source, stack, stack.getHoverName().getString(), amount);
+        return showWorth(source, stack, amount);
     }
 
-    static int showWorth(CommandSourceStack source, ItemStack stack, String itemName, int amount) {
+    public static int showWorth(CommandSourceStack source, ItemStack stack, int amount) {
+        Translator t = Translations.of(source);
+        Component itemName = Translations.itemName(stack);
         EconomyManager eco = EconomyCraft.getManager(source.getServer());
         PriceRegistry prices = eco.getPrices();
         PriceEntry entry = prices.resolve(stack);
         if (entry == null || (entry.unitBuy() <= 0 && entry.unitSell() <= 0)) {
-            source.sendFailure(Component.literal(itemName + " has no configured price.").withStyle(ChatFormatting.RED));
+            source.sendFailure(t.tr("economycraft.worth.error.no_price", itemName).withStyle(ChatFormatting.RED));
             return 0;
         }
 
         boolean buyable = prices.isBuyable(stack, entry);
-        String buy = buyable ? formatAmount(eco.getEffectiveBuyPrice(entry), amount) : "";
         Long unitSell = prices.getUnitSell(stack, entry);
-        String sell = formatSell(unitSell == null ? 0 : unitSell, amount);
-        if (buy == null || sell == null) {
-            source.sendFailure(Component.literal("Amount is too large.").withStyle(ChatFormatting.RED));
+        Component msg = CommandTexts.worth(t, itemName, amount, buyable,
+                buyable ? eco.getEffectiveBuyPrice(entry) : 0, unitSell == null ? 0 : unitSell);
+        if (msg == null) {
+            source.sendFailure(t.tr("economycraft.worth.error.amount_too_large").withStyle(ChatFormatting.RED));
             return 0;
         }
-
-        String prefix = amount == 1 ? itemName : amount + "x " + itemName;
-        Component msg = Component.literal(prefix + " - " + (buyable ? "Buy: " + buy + ", " : "") + "Sell: " + sell)
-                .withStyle(ChatFormatting.YELLOW);
 
         ServerPlayer executor = tryGetPlayer(source);
         if (executor != null) {
@@ -92,25 +93,12 @@ public final class WorthCommand {
     }
 
     @Nullable
-    private static String formatSell(long unitSell, int amount) {
-        if (unitSell <= 0) return "not sellable";
-        return formatAmount(unitSell, amount);
-    }
-
-    @Nullable
-    private static String formatAmount(long unit, int amount) {
-        if (amount == 1) return EconomyCraft.formatMoneyChat(unit);
-        Long total = ShopDisplay.safeMultiply(unit, amount);
-        if (total == null) return null;
-        return EconomyCraft.formatMoneyChat(total) + " (" + EconomyCraft.formatMoneyChat(unit) + " each)";
-    }
-
-    @Nullable
     private static ServerPlayer getPlayer(CommandSourceStack source) {
+        Translator t = Translations.of(source);
         try {
             return source.getPlayerOrException();
         } catch (Exception e) {
-            source.sendFailure(Component.literal("Only players can use this command.").withStyle(ChatFormatting.RED));
+            source.sendFailure(t.tr("economycraft.command.error.players_only").withStyle(ChatFormatting.RED));
             return null;
         }
     }

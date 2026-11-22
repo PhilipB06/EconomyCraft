@@ -1,5 +1,7 @@
 package com.reazip.economycraft.util;
 
+import com.reazip.economycraft.api.v1.Translations;
+import com.reazip.economycraft.api.v1.Translator;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.chat.Component;
@@ -17,32 +19,67 @@ import net.minecraft.world.item.component.ItemLore;
 
 import java.util.List;
 import java.util.function.BiConsumer;
+import java.util.function.Function;
 
 public final class TextInputUi {
     private TextInputUi() {}
 
-    public static void openSearch(ServerPlayer player, String title, BiConsumer<ServerPlayer, String> onSearch) {
-        open(player, title, "", Items.COMPASS, "Search: ", "Type to search", onSearch);
+    public static void openSearch(ServerPlayer player, Component title, BiConsumer<ServerPlayer, String> onSearch) {
+        Translator t = Translations.of(player);
+        open(player, title, "", Items.COMPASS, value -> t.tr("economycraft.input.text.search", value),
+                t.tr("economycraft.input.text.placeholder.search"), onSearch);
     }
 
+    @Deprecated
+    public static void openSearch(ServerPlayer player, String title, BiConsumer<ServerPlayer, String> onSearch) {
+        openSearch(player, Component.literal(title), onSearch);
+    }
+
+    public static void open(ServerPlayer player, Component title, String initial, Item icon,
+                            Function<String, Component> confirmLabel, Component placeholder,
+                            BiConsumer<ServerPlayer, String> onConfirm) {
+        Translator t = Translations.of(player);
+        MenuUiSupport.openMenu(player, title, (id, inv) ->
+                new InputMenu(id, inv, t, initial, icon, confirmLabel, placeholder, onConfirm));
+    }
+
+    @Deprecated
     public static void open(ServerPlayer player, String title, String initial, Item icon,
                             String confirmPrefix, String placeholder, BiConsumer<ServerPlayer, String> onConfirm) {
-        MenuUiSupport.openMenu(player, title, (id, inv) ->
-                new InputMenu(id, inv, initial, icon, confirmPrefix, placeholder, onConfirm));
+        open(player, Component.literal(title), initial, icon, value -> Component.literal(confirmPrefix + value),
+                Component.literal(placeholder), onConfirm);
+    }
+
+    public static Component useLabel(Translator t, String value) {
+        return t.tr("economycraft.input.text.use", value);
+    }
+
+    public static Component resultName(String value, Function<String, Component> confirmLabel, Component placeholder) {
+        return value.isBlank()
+                ? placeholder.copy().withStyle(s -> s.withItalic(false))
+                : confirmLabel.apply(value).copy()
+                        .withStyle(s -> s.withItalic(false).withBold(true).withColor(ChatFormatting.GREEN));
+    }
+
+    public static Component resultHint(Translator t, String value) {
+        return MenuUiSupport.hint(value.isBlank() ? t.tr("economycraft.input.text.hint.type") : t.tr("economycraft.input.text.hint.confirm"));
     }
 
     private static class InputMenu extends AnvilMenu {
+        private final Translator t;
         private final Item icon;
-        private final String confirmPrefix;
-        private final String placeholder;
+        private final Function<String, Component> confirmLabel;
+        private final Component placeholder;
         private final BiConsumer<ServerPlayer, String> onConfirm;
         private String text;
 
-        InputMenu(int id, Inventory inv, String initial, Item icon, String confirmPrefix, String placeholder,
+        InputMenu(int id, Inventory inv, Translator t, String initial, Item icon,
+                  Function<String, Component> confirmLabel, Component placeholder,
                   BiConsumer<ServerPlayer, String> onConfirm) {
             super(id, inv, ContainerLevelAccess.NULL);
+            this.t = t;
             this.icon = icon;
-            this.confirmPrefix = confirmPrefix;
+            this.confirmLabel = confirmLabel;
             this.placeholder = placeholder;
             this.onConfirm = onConfirm;
             this.text = initial == null ? "" : initial;
@@ -70,13 +107,8 @@ public final class TextInputUi {
         private void renderResult() {
             String value = text == null ? "" : text;
             ItemStack result = new ItemStack(icon);
-            Component name = value.isBlank()
-                    ? Component.literal(placeholder).withStyle(s -> s.withItalic(false))
-                    : Component.literal(confirmPrefix + value)
-                            .withStyle(s -> s.withItalic(false).withBold(true).withColor(ChatFormatting.GREEN));
-            result.set(DataComponents.CUSTOM_NAME, name);
-            result.set(DataComponents.LORE, new ItemLore(List.of(
-                    MenuUiSupport.hint(value.isBlank() ? "Type in the field above" : "Click here to confirm"))));
+            result.set(DataComponents.CUSTOM_NAME, resultName(value, confirmLabel, placeholder));
+            result.set(DataComponents.LORE, new ItemLore(List.of(resultHint(t, value))));
             this.resultSlots.setItem(0, result);
         }
 
@@ -89,7 +121,7 @@ public final class TextInputUi {
         protected void onTake(Player player, ItemStack stack) {
             String value = text;
             this.setCarried(ItemStack.EMPTY);
-            ((ServerPlayer) player).closeContainer();
+            MenuUiSupport.close((ServerPlayer) player);
             ServerPlayer serverPlayer = (ServerPlayer) player;
             serverPlayer.connection.send(new ClientboundSetExperiencePacket(
                     serverPlayer.experienceProgress, serverPlayer.totalExperience, serverPlayer.experienceLevel));

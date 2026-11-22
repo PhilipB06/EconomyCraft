@@ -2,6 +2,8 @@ package com.reazip.economycraft;
 
 import com.mojang.logging.LogUtils;
 import com.reazip.economycraft.api.v1.BalanceMutationType;
+import com.reazip.economycraft.api.v1.Translations;
+import com.reazip.economycraft.api.v1.Translator;
 import com.reazip.economycraft.util.ClickKind;
 import com.reazip.economycraft.util.CompatMenu;
 import com.reazip.economycraft.util.EconomyPaths;
@@ -39,6 +41,8 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Consumer;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 public final class TransactionsUi {
     private TransactionsUi() {}
@@ -47,22 +51,37 @@ public final class TransactionsUi {
     private static final DateTimeFormatter DATE_FORMAT = DateTimeFormatter.ofPattern("d MMM yyyy HH:mm", Locale.ROOT);
     private static final Set<String> LOGGED_UNKNOWN_SOURCES = ConcurrentHashMap.newKeySet();
 
-    record SourceStyle(Item icon, String typeLabel, @Nullable String verb, @Nullable TransactionCategory category) {}
+    private static final Pattern COUNTED_DETAIL = Pattern.compile("(\\d+)x (.+)");
 
-    private static final SourceStyle AUCTION_SALE_STYLE = new SourceStyle(Items.CHEST, "Auction Sale", "Sold", TransactionCategory.AUCTION);
+    record SourceStyle(Item icon, @Nullable String id, boolean summarized, @Nullable TransactionCategory category,
+                       @Nullable String fallbackLabel) {
+        static SourceStyle of(Item icon, String id, boolean summarized, TransactionCategory category) {
+            return new SourceStyle(icon, id, summarized, category, null);
+        }
+
+        Component typeLabel(Translator t) {
+            return id != null ? t.tr("economycraft.transactions.type." + id) : Component.literal(String.valueOf(fallbackLabel));
+        }
+
+        Component summary(Translator t, Component subject) {
+            return t.tr("economycraft.transactions.summary." + id, subject);
+        }
+    }
+
+    private static final SourceStyle AUCTION_SALE_STYLE = SourceStyle.of(Items.CHEST, "auction_sale", true, TransactionCategory.AUCTION);
 
     private static final Map<String, SourceStyle> SOURCE_STYLES = Map.ofEntries(
-            Map.entry(EconomySources.SHOP_PURCHASE.asString(), new SourceStyle(Items.EMERALD, "Shop Purchase", "Bought", TransactionCategory.SHOP)),
-            Map.entry(EconomySources.SHOP_SALE.asString(), new SourceStyle(Items.EMERALD, "Shop Sale", "Sold", TransactionCategory.SHOP)),
-            Map.entry(EconomySources.AUCTION_PURCHASE.asString(), new SourceStyle(Items.CHEST, "Auction Purchase", "Bought", TransactionCategory.AUCTION)),
-            Map.entry(EconomySources.ORDER_FULFILLMENT.asString(), new SourceStyle(Items.WRITABLE_BOOK, "Order Fulfillment", "Order fulfilled:", TransactionCategory.ORDERS)),
-            Map.entry(EconomySources.ORDER_ESCROW_HOLD.asString(), new SourceStyle(Items.WRITABLE_BOOK, "Order Placed", "Order placed:", TransactionCategory.ORDERS)),
-            Map.entry(EconomySources.ORDER_ESCROW_REFUND.asString(), new SourceStyle(Items.WRITABLE_BOOK, "Order Refund", "Order refunded:", TransactionCategory.ORDERS)),
-            Map.entry(EconomySources.ADMIN_ADD.asString(), new SourceStyle(Items.COMMAND_BLOCK, "Admin Add", null, TransactionCategory.ADMIN)),
-            Map.entry(EconomySources.ADMIN_REMOVE.asString(), new SourceStyle(Items.COMMAND_BLOCK, "Admin Remove", null, TransactionCategory.ADMIN)),
-            Map.entry(EconomySources.ADMIN_SET.asString(), new SourceStyle(Items.COMMAND_BLOCK, "Admin Set", null, TransactionCategory.ADMIN)),
-            Map.entry(EconomySources.ADMIN_RESET.asString(), new SourceStyle(Items.COMMAND_BLOCK, "Admin Reset", null, TransactionCategory.ADMIN)),
-            Map.entry(EconomySources.DAILY_REWARD.asString(), new SourceStyle(Items.CLOCK, "Daily Reward", null, TransactionCategory.REWARDS))
+            Map.entry(EconomySources.SHOP_PURCHASE.asString(), SourceStyle.of(Items.EMERALD, "shop_purchase", true, TransactionCategory.SHOP)),
+            Map.entry(EconomySources.SHOP_SALE.asString(), SourceStyle.of(Items.EMERALD, "shop_sale", true, TransactionCategory.SHOP)),
+            Map.entry(EconomySources.AUCTION_PURCHASE.asString(), SourceStyle.of(Items.CHEST, "auction_purchase", true, TransactionCategory.AUCTION)),
+            Map.entry(EconomySources.ORDER_FULFILLMENT.asString(), SourceStyle.of(Items.WRITABLE_BOOK, "order_fulfillment", true, TransactionCategory.ORDERS)),
+            Map.entry(EconomySources.ORDER_ESCROW_HOLD.asString(), SourceStyle.of(Items.WRITABLE_BOOK, "order_placed", true, TransactionCategory.ORDERS)),
+            Map.entry(EconomySources.ORDER_ESCROW_REFUND.asString(), SourceStyle.of(Items.WRITABLE_BOOK, "order_refund", true, TransactionCategory.ORDERS)),
+            Map.entry(EconomySources.ADMIN_ADD.asString(), SourceStyle.of(Items.COMMAND_BLOCK, "admin_add", false, TransactionCategory.ADMIN)),
+            Map.entry(EconomySources.ADMIN_REMOVE.asString(), SourceStyle.of(Items.COMMAND_BLOCK, "admin_remove", false, TransactionCategory.ADMIN)),
+            Map.entry(EconomySources.ADMIN_SET.asString(), SourceStyle.of(Items.COMMAND_BLOCK, "admin_set", false, TransactionCategory.ADMIN)),
+            Map.entry(EconomySources.ADMIN_RESET.asString(), SourceStyle.of(Items.COMMAND_BLOCK, "admin_reset", false, TransactionCategory.ADMIN)),
+            Map.entry(EconomySources.DAILY_REWARD.asString(), SourceStyle.of(Items.CLOCK, "daily_reward", false, TransactionCategory.REWARDS))
     );
 
     public static void open(ServerPlayer player) {
@@ -99,7 +118,8 @@ public final class TransactionsUi {
     private static void reopenWithEntries(ServerPlayer viewer, UUID targetId, @Nullable String targetName, boolean adminMode,
                                            @Nullable Consumer<ServerPlayer> onBack, int page, TransactionCategory category,
                                            List<TransactionEntry> allEntries) {
-        String title = adminMode ? targetName + "'s Transactions" : "Transactions";
+        Translator t = Translations.of(viewer);
+        Component title = adminMode ? t.tr("economycraft.transactions.title_of", targetName) : t.tr("economycraft.transactions.title");
         MenuUiSupport.openMenu(viewer, title, (id, inv) ->
                 new TransactionsMenu(id, inv, viewer, targetId, targetName, adminMode, onBack, page, category, allEntries));
     }
@@ -125,31 +145,54 @@ public final class TransactionsUi {
         }
 
         if (entry.type() == BalanceMutationType.PAYMENT_SENT) {
-            return new SourceStyle(Items.PAPER, "Payment Sent", "Paid", TransactionCategory.PAYMENTS);
+            return SourceStyle.of(Items.PAPER, "payment_sent", true, TransactionCategory.PAYMENTS);
         }
         if (entry.type() == BalanceMutationType.PAYMENT_RECEIVED) {
-            return new SourceStyle(Items.PAPER, "Payment Received", "From", TransactionCategory.PAYMENTS);
+            return SourceStyle.of(Items.PAPER, "payment_received", true, TransactionCategory.PAYMENTS);
         }
 
         String fallbackLabel = entry.source() != null ? entry.source() : entry.type().name();
         if (entry.source() != null && LOGGED_UNKNOWN_SOURCES.add(entry.source())) {
             LOGGER.warn("[EconomyCraft] Transaction source '{}' has no entry in TransactionsUi.SOURCE_STYLES; it will only show under the \"All\" category filter.", entry.source());
         }
-        return new SourceStyle(Items.GOLD_INGOT, fallbackLabel, null, null);
+        return new SourceStyle(Items.GOLD_INGOT, null, false, null, fallbackLabel);
     }
 
-    private static String rowSummary(TransactionEntry entry, SourceStyle style) {
+    public static Component typeLabel(Translator t, TransactionEntry entry) {
+        return styleFor(entry).typeLabel(t);
+    }
+
+    public static Component rowText(Translator t, TransactionEntry entry) {
+        return Component.literal(EconomyCraft.signedMoney(entry.amount()) + " ").append(rowSummary(t, entry, styleFor(entry)));
+    }
+
+    private static Component rowSummary(Translator t, TransactionEntry entry, SourceStyle style) {
         if (style.category() == TransactionCategory.PAYMENTS) {
-            return style.verb() + " " + nameOrFallback(entry.counterpartyName());
+            return style.summary(t, nameOrFallback(t, entry.counterpartyName()));
         }
         if (entry.detail() != null) {
-            return style.verb() != null ? style.verb() + " " + entry.detail() : entry.detail();
+            return style.summarized() ? style.summary(t, detail(entry)) : detail(entry);
         }
-        return style.typeLabel();
+        return style.typeLabel(t);
     }
 
-    private static String nameOrFallback(@Nullable String name) {
-        return name != null && !name.isBlank() ? name : "someone";
+    private static Component nameOrFallback(Translator t, @Nullable String name) {
+        return name != null && !name.isBlank() ? Component.literal(name) : t.tr("economycraft.transactions.someone");
+    }
+
+    private static Component detail(TransactionEntry entry) {
+        String detail = entry.detail();
+        Item item = TransactionItems.resolve(entry.item());
+        if (item == null) return Component.literal(detail);
+
+        Component name = Component.translatable(item.getDescriptionId());
+        String plainName = name.getString();
+        if (detail.equals(plainName)) return name;
+        Matcher counted = COUNTED_DETAIL.matcher(detail);
+        if (counted.matches() && counted.group(2).equals(plainName)) {
+            return Component.literal(counted.group(1) + "x ").append(name);
+        }
+        return Component.literal(detail);
     }
 
     private static String formatDate(Instant time) {
@@ -158,6 +201,7 @@ public final class TransactionsUi {
 
     private static class TransactionsMenu extends CompatMenu {
         private final ServerPlayer viewer;
+        private final Translator t;
         private final UUID targetId;
         @Nullable private final String targetName;
         private final boolean adminMode;
@@ -176,6 +220,7 @@ public final class TransactionsUi {
                                   List<TransactionEntry> allEntries) {
             super(MenuUiSupport.getMenuType(MenuUiSupport.listMenuRows(filterEntries(allEntries, category).size())), id);
             this.viewer = viewer;
+            this.t = Translations.of(viewer);
             this.targetId = targetId;
             this.targetName = targetName;
             this.adminMode = adminMode;
@@ -211,13 +256,13 @@ public final class TransactionsUi {
             }
 
             if (entries.isEmpty()) {
-                container.setItem(Math.min(4, itemsPerPage - 1), MenuUiSupport.button(Items.BOOK, "No transactions yet",
-                        ChatFormatting.YELLOW, MenuUiSupport.hint("Nothing recorded here so far.")));
+                container.setItem(Math.min(4, itemsPerPage - 1), MenuUiSupport.button(Items.BOOK, t.tr("economycraft.transactions.empty.name"),
+                        ChatFormatting.YELLOW, MenuUiSupport.hint(t.tr("economycraft.transactions.empty.desc"))));
             }
 
-            if (page > 0) container.setItem(navRowStart + 3, MenuUiSupport.prevPageButton());
-            if (start + itemsPerPage < entries.size()) container.setItem(navRowStart + 5, MenuUiSupport.nextPageButton());
-            container.setItem(navRowStart + 4, MenuUiSupport.pageIndicator(page, totalPages));
+            if (page > 0) container.setItem(navRowStart + 3, MenuUiSupport.prevPageButton(t));
+            if (start + itemsPerPage < entries.size()) container.setItem(navRowStart + 5, MenuUiSupport.nextPageButton(t));
+            container.setItem(navRowStart + 4, MenuUiSupport.pageIndicator(t, page, totalPages));
 
             container.setItem(navRowStart, headerItem());
             container.setItem(navRowStart + 1, filterButton());
@@ -230,19 +275,18 @@ public final class TransactionsUi {
             SourceStyle style = styleFor(entry);
             boolean positive = entry.amount() >= 0;
             String amountText = EconomyCraft.signedMoney(entry.amount());
-            String rowText = amountText + " " + rowSummary(entry, style);
             ChatFormatting color = positive ? ChatFormatting.GREEN : ChatFormatting.RED;
 
             List<Component> lore = new ArrayList<>();
-            lore.add(MenuUiSupport.labeledValue("Type", style.typeLabel(), MenuUiSupport.LABEL_PRIMARY_COLOR));
-            lore.add(MenuUiSupport.labeledValue("Amount", amountText, MenuUiSupport.LABEL_PRIMARY_COLOR));
+            lore.add(MenuUiSupport.labeledValue(t, t.tr("economycraft.transactions.field.type"), style.typeLabel(t), MenuUiSupport.LABEL_PRIMARY_COLOR));
+            lore.add(MenuUiSupport.labeledValue(t, t.tr("economycraft.common.amount"), amountText, MenuUiSupport.LABEL_PRIMARY_COLOR));
             if (adminMode) {
-                lore.add(MenuUiSupport.labeledValue("Balance Before", EconomyCraft.formatMoney(entry.balanceBefore()), MenuUiSupport.LABEL_PRIMARY_COLOR));
-                lore.add(MenuUiSupport.labeledValue("Balance After", EconomyCraft.formatMoney(entry.balanceAfter()), MenuUiSupport.LABEL_PRIMARY_COLOR));
+                lore.add(MenuUiSupport.labeledValue(t, t.tr("economycraft.transactions.field.balance_before"), EconomyCraft.formatMoney(entry.balanceBefore()), MenuUiSupport.LABEL_PRIMARY_COLOR));
+                lore.add(MenuUiSupport.labeledValue(t, t.tr("economycraft.transactions.field.balance_after"), EconomyCraft.formatMoney(entry.balanceAfter()), MenuUiSupport.LABEL_PRIMARY_COLOR));
             }
-            lore.add(MenuUiSupport.labeledValue("Date", formatDate(entry.time()), MenuUiSupport.LABEL_PRIMARY_COLOR));
+            lore.add(MenuUiSupport.labeledValue(t, t.tr("economycraft.transactions.field.date"), formatDate(entry.time()), MenuUiSupport.LABEL_PRIMARY_COLOR));
 
-            return MenuUiSupport.button(rowIcon(entry, style), rowText, color, lore.toArray(new Component[0]));
+            return MenuUiSupport.button(rowIcon(entry, style), rowText(t, entry), color, lore.toArray(new Component[0]));
         }
 
         private ItemStack rowIcon(TransactionEntry entry, SourceStyle style) {
@@ -258,25 +302,25 @@ public final class TransactionsUi {
 
             EconomyManager eco = EconomyCraft.getManager(viewer.level().getServer());
             ServerPlayer online = viewer.level().getServer().getPlayerList().getPlayer(targetId);
-            return MenuUiSupport.createBalanceItem(eco, targetId, online, targetName);
+            return MenuUiSupport.createBalanceItem(t, eco, targetId, online, targetName);
         }
 
         private ItemStack filterButton() {
             TransactionCategory[] categories = TransactionCategory.values();
             Component[] lore = new Component[1 + categories.length];
-            lore[0] = MenuUiSupport.italicHint("Click to cycle");
+            lore[0] = MenuUiSupport.italicHint(t.tr("economycraft.common.hint.click_to_cycle"));
             for (int i = 0; i < categories.length; i++) {
-                lore[i + 1] = MenuUiSupport.toggleOption(categories[i].label(), category == categories[i]);
+                lore[i + 1] = MenuUiSupport.toggleOption(categories[i].label(t), category == categories[i]);
             }
-            return MenuUiSupport.button(Items.HOPPER, "Filter", MenuUiSupport.LABEL_PRIMARY_COLOR, lore);
+            return MenuUiSupport.button(Items.HOPPER, t.tr("economycraft.transactions.filter"), MenuUiSupport.LABEL_PRIMARY_COLOR, lore);
         }
 
         private ItemStack backButton() {
             if (!adminMode) {
-                return MenuUiSupport.button(Items.NETHER_STAR, "Main menu", ChatFormatting.YELLOW);
+                return MenuUiSupport.button(Items.NETHER_STAR, t.tr("economycraft.common.button.main_menu"), ChatFormatting.YELLOW);
             }
-            return MenuUiSupport.button(Items.BARRIER, "Back", ChatFormatting.DARK_RED,
-                    MenuUiSupport.hint("Back to " + targetName));
+            return MenuUiSupport.button(Items.BARRIER, t.tr("economycraft.common.button.back"), ChatFormatting.DARK_RED,
+                    MenuUiSupport.hint(t.tr("economycraft.common.back_to", targetName)));
         }
 
         @Override
@@ -314,7 +358,7 @@ public final class TransactionsUi {
             }
             if (slot == navRowStart + 8) {
                 EconomySounds.click(viewer);
-                viewer.closeContainer();
+                MenuUiSupport.close(viewer);
                 if (adminMode && onBack != null) {
                     onBack.accept(viewer);
                 } else {

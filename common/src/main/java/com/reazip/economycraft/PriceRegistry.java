@@ -10,8 +10,8 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import com.reazip.economycraft.util.EconomyPaths;
 import com.reazip.economycraft.util.IdentifierCompat;
+import com.reazip.economycraft.util.ItemSearch;
 import com.reazip.economycraft.util.ItemsCompat;
-import com.reazip.economycraft.util.MenuUiSupport;
 import com.reazip.economycraft.util.MoneyMath;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.resources.RegistryOps;
@@ -421,7 +421,11 @@ public final class PriceRegistry {
     }
 
     public List<PriceEntry> search(String query, @Nullable String category) {
-        return search(query, category, this::isBuyable);
+        return search(ItemSearch.of(query), category);
+    }
+
+    public List<PriceEntry> search(ItemSearch search, @Nullable String category) {
+        return search(search, category, this::isBuyable);
     }
 
     public List<String> buyTopCategories() {
@@ -493,11 +497,15 @@ public final class PriceRegistry {
     }
 
     public List<PriceEntry> searchAll(String query) {
-        return search(query, null, ANY);
+        return searchAll(ItemSearch.of(query), null);
     }
 
     public List<PriceEntry> searchAll(String query, @Nullable String category) {
-        return search(query, category, ANY);
+        return searchAll(ItemSearch.of(query), category);
+    }
+
+    public List<PriceEntry> searchAll(ItemSearch search, @Nullable String category) {
+        return search(search, category, ANY);
     }
 
     @Nullable
@@ -537,7 +545,11 @@ public final class PriceRegistry {
     }
 
     public List<PriceEntry> searchRemoved(String query) {
-        return search(query, null, removedEntries());
+        return searchRemoved(ItemSearch.of(query));
+    }
+
+    public List<PriceEntry> searchRemoved(ItemSearch search) {
+        return search(search, null, removedEntries());
     }
 
     @Nullable
@@ -549,13 +561,13 @@ public final class PriceRegistry {
         return null;
     }
 
-    private List<PriceEntry> search(String query, @Nullable String category, Predicate<PriceEntry> keep) {
-        return search(query, category, entries(keep));
+    private List<PriceEntry> search(ItemSearch search, @Nullable String category, Predicate<PriceEntry> keep) {
+        return search(search, category, entries(keep));
     }
 
-    private static List<PriceEntry> search(String query, @Nullable String category, List<PriceEntry> source) {
-        if (query == null || query.isBlank()) return List.of();
-        String q = query.trim().toLowerCase(Locale.ROOT);
+    private static List<PriceEntry> search(ItemSearch search, @Nullable String category, List<PriceEntry> source) {
+        if (search.isEmpty()) return List.of();
+        String q = search.query();
         String c = category != null ? category.trim().toLowerCase(Locale.ROOT) : null;
 
         List<PriceEntry> out = new ArrayList<>();
@@ -563,12 +575,18 @@ public final class PriceRegistry {
             if (c != null && !matchesCategory(p, c)) continue;
             String name = p.id().path().replace('_', ' ').toLowerCase(Locale.ROOT);
             if (name.contains(q)
+                    || p.id().asString().toLowerCase(Locale.ROOT).contains(q)
                     || (p.category() != null && p.category().toLowerCase(Locale.ROOT).contains(q))
-                    || (p.customItem() != null && MenuUiSupport.matchesSearch(p.customItem(), query))) {
+                    || (p.customItem() != null ? search.matches(p.customItem()) : itemNameMatches(search, p))) {
                 out.add(p);
             }
         }
         return out;
+    }
+
+    private static boolean itemNameMatches(ItemSearch search, PriceEntry entry) {
+        Optional<Item> item = IdentifierCompat.registryGetOptional(BuiltInRegistries.ITEM, entry.id());
+        return item.isPresent() && search.matchesName(new ItemStack(item.get()));
     }
 
     private static boolean matchesCategory(PriceEntry p, String normalizedCategory) {

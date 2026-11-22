@@ -20,6 +20,7 @@ com.reazip.economycraft.api.v1
 - Read leaderboard entries by UUID and balance.
 - Attach an optional namespaced source to a mutation.
 - Listen for successful balance changes.
+- Show your mod's text in each player's language.
 
 The API works with UUIDs, including offline players.
 
@@ -31,4 +32,5 @@ The API works with UUIDs, including offline players.
 - [Balances and payments](https://github.com/PhilipB06/EconomyCraft/wiki/Balances-and-Payments)
 - [Prices and leaderboard](https://github.com/PhilipB06/EconomyCraft/wiki/Prices-and-Leaderboard)
 - [Balance events](https://github.com/PhilipB06/EconomyCraft/wiki/Balance-Events)
+- [Translations](https://github.com/PhilipB06/EconomyCraft/wiki/Translations)
 - [Complete API reference](https://github.com/PhilipB06/EconomyCraft/wiki/API-Reference)

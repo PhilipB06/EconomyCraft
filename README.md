@@ -8,22 +8,22 @@ A server-side economy for Fabric and NeoForge.
 
 ## The `/eco` menu
 
-| Buttom            | Description                                                                                                              |
+| Button            | Description                                                                                                              |
 |-------------------|--------------------------------------------------------------------------------------------------------------------------|
-| **Shop**          | Buy and sell at fixed prices with unlimited stock. Left click buys, right click sells, shift-click uses the bulk amount. |
+| **Shop**          | Buy and sell at fixed prices with unlimited stock. Left-click buys, right-click sells, shift-click uses the bulk amount. |
 | **Auction House** | Buy items other players have listed, or list your own.                                                                   |
 | **Sell Items**    | Drop items in, check the total, confirm. Unpriced items can't be sold. Damaged items sell for less, enchanted for more.  |
-| **Orders**        | Request an item, amount and price. Other players fill it and get paid.                                                   |
+| **Orders**        | Request an item, amount and price. Other players fill the order and get paid.                                            |
 | **Daily Reward**  | Claims the daily payout, once per day.                                                                                   |
 | **Pay a Player**  | Send money to another player.                                                                                            |
 | **Leaderboards**  | Top Balances, Earners, Spenders, Sellers, Buyers and Traders.                                                            |
 | **Item Value**    | The buy and sell price of any item.                                                                                      |
-| **Deliveries**    | Items or payouts that couldn't be delivered directly (full inventory/completed while offline).                           |
+| **Deliveries**    | Items that couldn't be delivered directly (full inventory/completed while offline).                                      |
 | **Transactions**  | Your recent balance history.                                                                                             |
 
 Each screen also has a command: `/bal`, `/pay`, `/daily`, `/shop`, `/ah`, `/auction`, `/sell`, `/worth`, `/orders`, `/deliveries`, `/transactions`.
 
-Money amounts accept shorthand in commands and menus: `500`, `1.5k`, `20M`, `3B`, `2T`, `2.5Qa`, `1Qi`.
+Amounts can be typed as shorthand in commands and menus: `500`, `1.5k`, `20M`, `3B`, `2T`, `2.5Qa`, `1Qi`.
 
 ---
 
@@ -31,50 +31,49 @@ Money amounts accept shorthand in commands and menus: `500`, `1.5k`, `20M`, `3B`
 
 ### Shop editor
 
-Browse categories and click an item to edit it.
+Browse the categories and click an item to edit it.
 
-- **Category editor**: right-click a category to rename it, change its color, icon or visibility, or exclude it from dynamic pricing. Deleting a category moves its items to `misc` and zeroes their buy prices.
-- **Add item**: pick any item in the game, or one from your inventory. Custom names, enchantments and container contents are kept.
-- **Buy Price / Sell Price**: the price of one item; `0` disables that direction. If dynamic pricing applies, this also shows the current price and multiplier.
-- **Dynamic Pricing**: opt this item out of dynamic pricing even while it's enabled server-wide.
-- **Bulk Amount**: how many a shift-click buys or sells.
-- **Category**: which shop page the item appears on. `blocks.wood` creates a sub-page.
+- **Category editor**: right-click a category to rename it, change its color, icon or visibility, or exclude it from dynamic pricing. Deleting a category moves its items to `misc` and sets their buy prices to `0`.
+- **Add item**: pick any item in the game or from your inventory. Custom names, enchantments and container contents are kept.
+- **Buy Price / Sell Price**: the price of one item. `0` turns buying or selling off.
+- **Dynamic Pricing**: exclude this item from dynamic pricing.
+- **Bulk Amount**: how many items a shift-click buys or sells.
+- **Category**: the shop page the item is on. `blocks.wood` creates a sub-page.
 - **Remove**: takes the item out of the shop. Its price is kept.
-- **Removed items**: every removed item. Click one to put it back with its old price. Adding a removed item through **Add item** does the same.
+- **Removed items**: click a removed item to put it back with its old price.
 
 ### Dynamic shop pricing
 
-Optional, off by default (`dynamic_prices.enabled`). Scales every buy price by:
+Optional and off by default (`dynamic_prices.enabled`). Buy prices are scaled by:
 
 ```
-current price = base price × active-player median balance / starting balance
+current price = base price × median balance of active players / starting balance
 ```
 
-The scale is clamped between `dynamic_prices.min_multiplier` and `dynamic_prices.max_multiplier`, and recalculated every `dynamic_prices.update_minutes` (default once an hour). Sell prices are never affected. Opt out per category or item from the Shop editor above.
+The scale stays between `dynamic_prices.min_multiplier` and `dynamic_prices.max_multiplier` and is updated every `dynamic_prices.update_minutes`. Sell prices never change. Categories and items can be excluded in the Shop editor.
 
 ### Settings
 
-Every option in `config.json`, editable in-game and grouped into the same categories as the file.
+Edit every `config.json` option in-game. If you edit the files by hand, use **Reload from disk** in the admin menu.
 
 ### Players
 
-Select any player, online or not, to give, take or set their balance, remove them from the economy, or override their max active orders/auctions.
+Pick any player, online or offline, to give, take or set their balance, remove them from the economy, or change their max active orders and auctions.
 
 ### Reset Tools
 
+| Tool                        | What it does                                                                                                     |
+|-----------------------------|------------------------------------------------------------------------------------------------------------------|
+| **Reset All Balances**      | Sets every balance back to `economy.starting_balance`.                                                           |
+| **Reset Daily Reward Data** | Everyone can claim their daily reward again.                                                                     |
+| **Reset Daily Sell Limits** | Everyone's daily sell limit starts over.                                                                         |
+| **Clear Auctions**          | Cancels every listing. Items are returned to sellers' deliveries.                                             |
+| **Clear Orders**            | Cancels every order. The reserved money is refunded.                                                             |
+| **Remove All Items**        | Removes every item from the shop. They can be put back from **Removed items**.                                   |
+| **Reset Shop Prices**       | Restores the default prices and categories. Custom items are deleted, the old `prices.json` is kept as a backup. |
+| **Reset Entire Economy**    | Resets balances, daily rewards, sell limits and leaderboards. Clears auctions, orders and the transaction log.   |
 
-| Tool                        | Does                                                                                        |
-|-----------------------------|---------------------------------------------------------------------------------------------|
-| **Reset All Balances**      | Sets every player's balance back to `economy.starting_balance`.                             |
-| **Reset Daily Reward Data** | Everyone can claim their daily reward again immediately.                                    |
-| **Reset Daily Sell Limits** | Everyone's daily sell limit resets to full immediately.                                     |
-| **Clear Auctions**          | Cancels every active listing. Items are returned to sellers' deliveries.                    |
-| **Clear Orders**            | Cancels every open order. Escrowed money is refunded to requesters.                         |
-| **Remove All Items**        | Removes every shop item, the same as **Remove** in the Shop editor. Put items back from **Removed items**. |
-| **Reset Shop Prices**       | Replaces `prices.json` with the defaults, including categories. Custom items are deleted. The old file is kept as `prices.json.before-reset-<time>`. |
-| **Reset Entire Economy**    | Every tool above except the two shop tools, plus wipes the Leaderboards stats and deletes the entire transaction log. |
-
-Only the two shop tools touch shop prices/categories. None of them touch permission settings.
+None of the tools touch permission settings.
 
 ### Admin commands
 
@@ -84,7 +83,7 @@ Only the two shop tools touch shop prices/categories. None of them touch permiss
 
 ## Permissions
 
-Admin and command access is gated by permission nodes. Any admin node not set by a permission plugin falls back to OP; any command node not set falls back to allowed for everyone.
+Admin nodes default to OP, command nodes default to everyone. A permission plugin can change both.
 
 ### Admin nodes
 
@@ -93,8 +92,8 @@ Admin and command access is gated by permission nodes. Any admin node not set by
 | `economycraft.admin`          | Everything below                                                                              |
 | `economycraft.admin.players`  | `/eco addmoney`, `/eco setmoney`, `/eco removemoney`, `/eco removeplayer`, the Players screen |
 | `economycraft.admin.settings` | The Settings screen                                                                           |
-| `economycraft.admin.shop`     | The Shop editor (from the Admin menu or the in-shop edit button)                              |
-| `economycraft.admin.reload`   | The "Reload from disk" button                                                                 |
+| `economycraft.admin.shop`     | The Shop editor (from the admin menu or the edit button in the shop)                          |
+| `economycraft.admin.reload`   | The **Reload from disk** button                                                               |
 | `economycraft.admin.reset`    | The Reset Tools screen                                                                        |
 
 ### Command nodes
@@ -117,52 +116,54 @@ Admin and command access is gated by permission nodes. Any admin node not set by
 
 ## Config files
 
-Stored in `config/economycraft/` on a server (or `saves/<world>/economycraft/` per-world in singleplayer): `config.json`, `webhook.json` and `prices.json` at the top, player data under `data/`.
+On a server they are in `config/economycraft/`, in singleplayer in `saves/<world>/economycraft/`. Player data is stored in `data/`.
 
 ### `config.json`
 
-| Key                                | Default               | Description                                                                                                       |
-|------------------------------------|-----------------------|-------------------------------------------------------------------------------------------------------------------|
-| `economy.starting_balance`         | `1000`                | Money new players start with.                                                                                     |
-| `economy.max_balance`              | `1000000000000000000` | Most money one player can hold, from `1` up to `$1Qi`.                                                            |
-| `economy.daily_reward`             | `100`                 | Money given by the daily reward.                                                                                  |
-| `economy.tax_rate`                 | `0.1`                 | Tax on trades and orders, as a decimal (`0.1` = 10%).                                                             |
-| `display.balance_separator`        | `"."`                 | Thousands separator, e.g. `","` gives `$1,000`.                                                                   |
-| `display.currency_symbol`          | `"$"`                 | Symbol shown with every amount, up to 16 characters. `""` for none.                                               |
-| `display.currency_symbol_position` | `"prefix"`            | `"prefix"` gives `$100`, `"suffix"` gives `100$`.                                                                 |
-| `display.currency_name`            | `""`                  | Optional name used instead of the symbol in chat messages, e.g. `"Gold"` gives `100 Gold`. Menus keep the symbol. |
-| `display.scoreboard_enabled`       | `true`                | Show the balance sidebar.                                                                                         |
-| `commands.standalone`              | `true`                | Allow `/pay`, `/daily` etc. without the `/eco` prefix.                                                            |
-| `commands.standalone_admin`        | `false`               | Allow `/addmoney`, `/setmoney` etc. without the `/eco` prefix.                                                    |
-| `shop.enabled`                     | `true`                | Enable the fixed-price shop.                                                                                      |
-| `selling.enabled`                  | `true`                | Enable selling.                                                                                                   |
-| `selling.daily_limit`              | `10000`               | Most a player can earn per day from selling. `0` disables the limit.                                              |
-| `selling.worth_enabled`            | `true`                | Enable item value lookups (`/worth`).                                                                             |
-| `dynamic_prices.enabled`           | `false`               | Scale shop buy prices with the active-player median balance. See [Dynamic shop pricing](#dynamic-shop-pricing).   |
-| `dynamic_prices.min_multiplier`    | `0.5`                 | Lowest allowed price scale, from `0.5` to `100`.                                                                  |
-| `dynamic_prices.max_multiplier`    | `5.0`                 | Highest allowed price scale, from `0.5` to `100`.                                                                 |
-| `dynamic_prices.min_active_days`   | `30`                  | Players must have logged in within this many days to count as active. `0` includes everyone.                      |
-| `dynamic_prices.update_minutes`    | `60`                  | Minutes between price scale recalculations. Minimum `1`.                                                          |
-| `auction.enabled`                  | `true`                | Enable the auction house.                                                                                         |
-| `auction.expiration_hours`         | `168`                 | Hours before an unsold auction expires and its item goes to deliveries. `0` disables expiration.                  |
-| `auction.max_active_per_player`    | `0`                   | Most active auctions a player can have at once. `0` = unlimited. Overridable per player.                          |
-| `orders.enabled`                   | `true`                | Enable the orders board. Deliveries still work either way.                                                        |
-| `orders.expiration_hours`          | `168`                 | Hours before an unfulfilled order expires and its escrow is refunded. `0` disables expiration.                    |
-| `orders.max_active_per_player`     | `0`                   | Most open orders a player can have at once. `0` = unlimited. Overridable per player.                              |
-| `transaction_log.enabled`          | `true`                | Record every balance change to a daily log file.                                                                  |
-| `transaction_log.retention_days`   | `7`                   | How many days of transaction logs to keep.                                                                        |
+| Key                                | Default               | Description                                                                                              |
+|------------------------------------|-----------------------|----------------------------------------------------------------------------------------------------------|
+| `economy.starting_balance`         | `1000`                | Money new players start with.                                                                            |
+| `economy.max_balance`              | `1000000000000000000` | Most money one player can hold, from `1` up to `$1Qi`.                                                   |
+| `economy.daily_reward`             | `100`                 | Money given by the daily reward.                                                                         |
+| `economy.tax_rate`                 | `0.1`                 | Tax on auctions and orders, as a decimal (`0.1` = 10%).                                                  |
+| `display.balance_separator`        | `"."`                 | Thousands separator, e.g. `","` gives `$1,000`.                                                          |
+| `display.currency_symbol`          | `"$"`                 | Symbol shown with every amount, up to 16 characters. `""` for none.                                      |
+| `display.currency_symbol_position` | `"prefix"`            | `"prefix"` gives `$100`, `"suffix"` gives `100$`.                                                        |
+| `display.currency_name`            | `""`                  | Optional name used instead of the symbol in chat, e.g. `"Gold"` gives `100 Gold`. Menus keep the symbol. |
+| `display.scoreboard_enabled`       | `true`                | Show the balance sidebar.                                                                                |
+| `language.default_language`        | `"en_us"`             | Fallback language, also used for the console, sidebar title and webhooks. See [Languages](#languages).   |
+| `language.force_language`          | `false`               | Show every player the default language instead of their own.                                             |
+| `commands.standalone`              | `true`                | Allow `/pay`, `/daily` etc. without the `/eco` prefix.                                                   |
+| `commands.standalone_admin`        | `false`               | Allow `/addmoney`, `/setmoney` etc. without the `/eco` prefix.                                           |
+| `shop.enabled`                     | `true`                | Enable the shop.                                                                                         |
+| `selling.enabled`                  | `true`                | Enable selling.                                                                                          |
+| `selling.daily_limit`              | `10000`               | Most a player can earn per day from selling. `0` disables the limit.                                     |
+| `selling.worth_enabled`            | `true`                | Enable item value lookups (`/worth`).                                                                    |
+| `dynamic_prices.enabled`           | `false`               | Scale shop buy prices with the economy. See [Dynamic shop pricing](#dynamic-shop-pricing).               |
+| `dynamic_prices.min_multiplier`    | `0.5`                 | Lowest price scale, from `0.5` to `100`.                                                                 |
+| `dynamic_prices.max_multiplier`    | `5.0`                 | Highest price scale, from `0.5` to `100`.                                                                |
+| `dynamic_prices.min_active_days`   | `30`                  | Players count as active if they logged in within this many days. `0` counts everyone.                    |
+| `dynamic_prices.update_minutes`    | `60`                  | Minutes between price scale updates. Minimum `1`.                                                        |
+| `auction.enabled`                  | `true`                | Enable the auction house.                                                                                |
+| `auction.expiration_hours`         | `168`                 | Hours until an unsold listing expires and its item goes to deliveries. `0` = never.                      |
+| `auction.max_active_per_player`    | `0`                   | Most active listings per player. `0` = unlimited. Can be changed per player.                             |
+| `orders.enabled`                   | `true`                | Enable orders. Deliveries work either way.                                                               |
+| `orders.expiration_hours`          | `168`                 | Hours until an open order expires and its money is refunded. `0` = never.                                |
+| `orders.max_active_per_player`     | `0`                   | Most open orders per player. `0` = unlimited. Can be changed per player.                                 |
+| `transaction_log.enabled`          | `true`                | Write every balance change to a daily log file.                                                          |
+| `transaction_log.retention_days`   | `7`                   | Days to keep transaction logs.                                                                           |
 
 ### `webhook.json`
 
-| Key                  | Default | Description                                            |
-|----------------------|---------|--------------------------------------------------------|
-| `webhook_enabled`    | `false` | Post transactions to `webhook_url`.                    |
-| `webhook_url`        | `""`    | Discord-compatible incoming webhook URL.               |
-| `webhook_min_amount` | `0`     | Skip webhook posts for transactions smaller than this. |
+| Key                  | Default | Description                          |
+|----------------------|---------|--------------------------------------|
+| `webhook_enabled`    | `false` | Post transactions to `webhook_url`.  |
+| `webhook_url`        | `""`    | Discord-compatible webhook URL.      |
+| `webhook_min_amount` | `0`     | Skip transactions smaller than this. |
 
 ### `prices.json`
 
-One entry per shop item, keyed by item id:
+One entry per shop item, keyed by item ID:
 
 ```json
 {
@@ -175,47 +176,59 @@ One entry per shop item, keyed by item id:
 }
 ```
 
-`category` accepts `top.sub` for a sub-page, `stack` is the shift-click bulk amount, and `unit_buy`/`unit_sell` are the price of one item (`0` disables that direction). Items from installed mods are added automatically, using their mod ID as category and `0` for both prices.
+`category` can be `top.sub` for a sub-page, `stack` is the shift-click amount, and `unit_buy`/`unit_sell` are the price of one item (`0` turns that direction off). Items from other mods are added automatically with their mod ID as category and both prices at `0`.
 
-The editor also writes a few extra keys:
+The Shop editor can also add:
 
-- `components`: NBT for custom items (name, enchantments, container contents). A `#label` suffix distinguishes duplicates of the same item, e.g. `minecraft:shulker_box#loot_rare`.
-- `"removed": true`: takes the item out of the shop but keeps its other keys, so it can be put back from **Removed items**. Delete the `removed` key to put it back.
-- `"dynamic_price_enabled": false`: opts an item, or a category under `_categories`, out of dynamic pricing.
+- `components`: custom item data (name, enchantments, contents). Copies of the same item get a `#label` suffix, e.g. `minecraft:shulker_box#loot_rare`.
+- `"removed": true`: hides the item from the shop. Delete the key to bring it back.
+- `"dynamic_price_enabled": false`: excludes an item, or a category under `_categories`, from dynamic pricing.
+
+---
+
+## Languages
+
+Every menu and message is shown in each player's own Minecraft language.
+
+| Language            | Code    | Language  | Code    | Language   | Code    |
+|---------------------|---------|-----------|---------|------------|---------|
+| English             | `en_us` | Japanese  | `ja_jp` | Spanish    | `es_es` |
+| German              | `de_de` | Korean    | `ko_kr` | French     | `fr_fr` |
+| Polish              | `pl_pl` | Russian   | `ru_ru` | Portuguese | `pt_br` |
+| Simplified Chinese  | `zh_cn` | Ukrainian | `uk_ua` | Italian    | `it_it` |
+| Traditional Chinese | `zh_tw` | Turkish   | `tr_tr` | Dutch      | `nl_nl` |
+
+To change a text, put a `<language>.json` with the keys you want into the `lang/` folder next to `config.json`.
 
 ---
 
 ## Placeholders
 
-Exposes economy data to other mods via [Text Placeholder API](https://modrinth.com/mod/placeholder-api) (Fabric) or [Placeholder API NeoForge](https://modrinth.com/mod/placeholder-api-neoforge) (NeoForge). Both are optional, the mod works without them, but the matching jar must be in `mods/` for placeholders to resolve.
+Works with [Text Placeholder API](https://modrinth.com/mod/placeholder-api) on Fabric and [Placeholder API NeoForge](https://modrinth.com/mod/placeholder-api-neoforge) on NeoForge. Both are optional; install the one for your loader to use these placeholders.
 
 | Placeholder                                   | Description                                                              |
 |-----------------------------------------------|--------------------------------------------------------------------------|
 | `%economycraft:balance%`                      | Raw balance, e.g. `1000`.                                                |
 | `%economycraft:balance_formatted%`            | Formatted balance, e.g. `$1.000`.                                        |
-| `%economycraft:balance_short%`                | Abbreviated balance, e.g. `$1.2k`.                                       |
+| `%economycraft:balance_short%`                | Short balance, e.g. `$1.2k`.                                             |
 | `%economycraft:daily_sell_remaining%`         | How much the player can still earn from selling today. `∞` if unlimited. |
 | `%economycraft:top_name <rank>%`              | Name of the player at that rank (`1` = richest).                         |
 | `%economycraft:top_balance <rank>%`           | Raw balance at that rank.                                                |
 | `%economycraft:top_balance_formatted <rank>%` | Formatted balance at that rank.                                          |
-| `%economycraft:top_balance_short <rank>%`     | Abbreviated balance at that rank.                                        |
-
-Ranks beyond the number of players resolve as invalid.
+| `%economycraft:top_balance_short <rank>%`     | Short balance at that rank.                                              |
 
 ---
 
 ## Transaction logs and webhook
 
-Every balance change is logged to `logs/transactions-YYYY-MM-DD.log` inside the config folder, and kept for `transaction_log.retention_days` days (default `7`). Setting it above 90 logs a console warning on start.
+Every balance change is written to `logs/transactions-YYYY-MM-DD.log` in the config folder and kept for `transaction_log.retention_days` days.
 
-Enable `webhook_enabled` in `webhook.json` to also POST each transaction to a Discord-compatible webhook; use `webhook_min_amount` to only notify on larger transactions.
+Turn on `webhook_enabled` in `webhook.json` to also post every transaction to a Discord webhook. `webhook_min_amount` skips small ones.
 
 ---
 
 ## Developer API
 
-The normal EconomyCraft jar includes API v1 for other server-side mods, no separate runtime API mod to install. Covers balances and payments, money formatting, read-only item prices, leaderboard data and balance-change events. Public classes are under `com.reazip.economycraft.api.v1`.
-
-See the [Developer API wiki](https://github.com/PhilipB06/EconomyCraft/wiki) for setup, examples and the complete reference.
+Other server-side mods can use the API built into the EconomyCraft jar: balances and payments, money formatting, item prices, leaderboards, balance events and translations. See the [Developer API wiki](https://github.com/PhilipB06/EconomyCraft/wiki) for setup and the full reference.
 
 ---

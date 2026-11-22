@@ -4,6 +4,9 @@ import com.reazip.economycraft.EconomyCommands;
 import com.reazip.economycraft.EconomyConfig;
 import com.reazip.economycraft.EconomyCraft;
 import com.reazip.economycraft.EconomyManager;
+import com.reazip.economycraft.api.v1.Translations;
+import com.reazip.economycraft.api.v1.TranslationsBootstrap;
+import com.reazip.economycraft.api.v1.Translator;
 import com.reazip.economycraft.util.ClickKind;
 import com.reazip.economycraft.util.CompatMenu;
 import com.reazip.economycraft.util.EconomyPermissions;
@@ -28,6 +31,8 @@ import net.minecraft.world.item.Items;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
+import java.util.function.LongFunction;
 
 public final class AdminSettingsUi {
     private AdminSettingsUi() {}
@@ -36,15 +41,17 @@ public final class AdminSettingsUi {
     private static final int HEADER = 4;
     private static final int BACK = 36;
     private static final int SETTINGS_ROW_CENTER = 22;
-    private static final int[] CATEGORY_SLOTS = {10, 12, 14, 16, 28, 30, 32, 34};
+    private static final int[] CATEGORY_SLOTS = {10, 12, 14, 16, 28, 30, 32, 34, 22};
 
     public static void open(ServerPlayer player, EconomyManager eco) {
         if (!MenuUiSupport.checkOrDeny(player, EconomyPermissions.checkAdmin(player, Nodes.ADMIN_SETTINGS))) return;
-        MenuUiSupport.openMenu(player, "Settings", (id, inv) -> new CategoriesMenu(id, inv, player, eco));
+        MenuUiSupport.openMenu(player, Translations.of(player).tr("economycraft.admin.settings.name"),
+                (id, inv) -> new CategoriesMenu(id, inv, player, eco));
     }
 
     private static void open(ServerPlayer player, EconomyManager eco, Category category) {
-        MenuUiSupport.openMenu(player, category.label, (id, inv) -> new SettingsMenu(id, inv, player, eco, category));
+        MenuUiSupport.openMenu(player, category.label(Translations.of(player)),
+                (id, inv) -> new SettingsMenu(id, inv, player, eco, category));
     }
 
     public static void applyRuntimeSettings(MinecraftServer server) {
@@ -58,23 +65,32 @@ public final class AdminSettingsUi {
     }
 
     private enum Category {
-        ECONOMY("Economy", Items.GOLD_INGOT, "Starting money, daily reward and tax."),
-        DISPLAY("Display", Items.OAK_SIGN, "Currency, number format and the sidebar."),
-        COMMANDS("Commands", Items.COMMAND_BLOCK, "Short command aliases."),
-        SHOP("Shop & Selling", Items.EMERALD, "Server shop, selling and item values."),
-        DYNAMIC_PRICES("Dynamic Prices", Items.REDSTONE, "Shop buy prices that follow the economy."),
-        AUCTION("Auction House", Items.CHEST, "Player listings and their limits."),
-        ORDERS("Orders", Items.WRITABLE_BOOK, "Player requests and their limits."),
-        TRANSACTION_LOG("Transaction Logs", Items.MAP, "Balance change history on disk.");
+        ECONOMY(Items.GOLD_INGOT),
+        DISPLAY(Items.OAK_SIGN),
+        COMMANDS(Items.COMMAND_BLOCK),
+        SHOP(Items.EMERALD),
+        DYNAMIC_PRICES(Items.REDSTONE),
+        AUCTION(Items.CHEST),
+        ORDERS(Items.WRITABLE_BOOK),
+        TRANSACTION_LOG(Items.MAP),
+        LANGUAGE(Items.NAME_TAG);
 
-        final String label;
         final Item icon;
-        final String description;
 
-        Category(String label, Item icon, String description) {
-            this.label = label;
+        Category(Item icon) {
             this.icon = icon;
-            this.description = description;
+        }
+
+        private String key(String part) {
+            return "economycraft.admin.settings.category." + name().toLowerCase(Locale.ROOT) + "." + part;
+        }
+
+        Component label(Translator t) {
+            return t.tr(key("name"));
+        }
+
+        Component description(Translator t) {
+            return t.tr(key("desc"));
         }
 
         List<Setting> settings() {
@@ -87,57 +103,63 @@ public final class AdminSettingsUi {
     }
 
     private enum Setting {
-        STARTING_BALANCE(Category.ECONOMY, "Starting Balance", "Money new players start with."),
-        MAX_BALANCE(Category.ECONOMY, "Max Balance", "Most money a player can have."),
-        DAILY_REWARD(Category.ECONOMY, "Daily Reward", "Money from /daily, once a day."),
-        TAX_RATE(Category.ECONOMY, "Tax Rate", "Tax on auctions and orders."),
-        SEPARATOR(Category.DISPLAY, "Number Separator", "Thousands separator shown in prices.",
-                "Type \"space\" for a blank one."),
-        CURRENCY_SYMBOL(Category.DISPLAY, "Currency Symbol", "Shown with every amount.",
-                "Type \"none\" for no symbol."),
-        CURRENCY_POSITION(Category.DISPLAY, "Symbol Position", "Before or after the amount."),
-        CURRENCY_NAME(Category.DISPLAY, "Currency Name", "Used instead of the symbol in chat.",
-                "Type \"none\" to clear it."),
-        SCOREBOARD(Category.DISPLAY, "Balance Sidebar", "The balance leaderboard on the right."),
-        STANDALONE(Category.COMMANDS, "Short Commands", "Allow /pay, /shop and /ah without /eco."),
-        STANDALONE_ADMIN(Category.COMMANDS, "Short Admin Commands", "Allow /addmoney without /eco."),
-        SHOP(Category.SHOP, "Shop", "The server shop."),
-        SELL(Category.SHOP, "Selling", "The /sell menu and right-click selling."),
-        DAILY_SELL_LIMIT(Category.SHOP, "Daily Sell Limit", "Most a player can earn selling per day."),
-        WORTH(Category.SHOP, "Item Values", "The /worth command and Item Value menu."),
-        DYNAMIC_PRICES(Category.DYNAMIC_PRICES, "Dynamic Prices", "Shop buy prices follow the median balance."),
-        DYNAMIC_PRICE_MIN_MULT(Category.DYNAMIC_PRICES, "Min Multiplier", "Lowest buy price scale."),
-        DYNAMIC_PRICE_MAX_MULT(Category.DYNAMIC_PRICES, "Max Multiplier", "Highest buy price scale."),
-        DYNAMIC_PRICE_ACTIVE_DAYS(Category.DYNAMIC_PRICES, "Active Player Window", "Days since last login to count as active.",
-                "0 = count every player."),
-        DYNAMIC_PRICE_UPDATE_MINUTES(Category.DYNAMIC_PRICES, "Price Update Interval", "Minutes between multiplier updates."),
-        AUCTION(Category.AUCTION, "Auction House", "The player marketplace."),
-        AUCTION_EXPIRATION_HOURS(Category.AUCTION, "Auction Expiration", "Hours until a listing expires.",
-                "0 = never."),
-        MAX_ACTIVE_AUCTIONS_PER_PLAYER(Category.AUCTION, "Max Auction Listings", "Most active listings per player.",
-                "0 = no limit."),
-        ORDERS(Category.ORDERS, "Orders", "The player request board."),
-        ORDER_EXPIRATION_HOURS(Category.ORDERS, "Order Expiration", "Hours until an order expires.",
-                "0 = never."),
-        MAX_ACTIVE_ORDERS_PER_PLAYER(Category.ORDERS, "Max Order Requests", "Most open orders per player.",
-                "0 = no limit."),
-        TRANSACTION_LOG(Category.TRANSACTION_LOG, "Transaction Logs", "Save every balance change to a file."),
-        TRANSACTION_LOG_RETENTION(Category.TRANSACTION_LOG, "Log Retention", "Days to keep transaction logs.");
+        STARTING_BALANCE(Category.ECONOMY, false),
+        MAX_BALANCE(Category.ECONOMY, false),
+        DAILY_REWARD(Category.ECONOMY, false),
+        TAX_RATE(Category.ECONOMY, false),
+        SEPARATOR(Category.DISPLAY, true),
+        CURRENCY_SYMBOL(Category.DISPLAY, true),
+        CURRENCY_POSITION(Category.DISPLAY, false),
+        CURRENCY_NAME(Category.DISPLAY, true),
+        SCOREBOARD(Category.DISPLAY, false),
+        STANDALONE(Category.COMMANDS, false),
+        STANDALONE_ADMIN(Category.COMMANDS, false),
+        SHOP(Category.SHOP, false),
+        SELL(Category.SHOP, false),
+        DAILY_SELL_LIMIT(Category.SHOP, false),
+        WORTH(Category.SHOP, false),
+        DYNAMIC_PRICES(Category.DYNAMIC_PRICES, false),
+        DYNAMIC_PRICE_MIN_MULT(Category.DYNAMIC_PRICES, false),
+        DYNAMIC_PRICE_MAX_MULT(Category.DYNAMIC_PRICES, false),
+        DYNAMIC_PRICE_ACTIVE_DAYS(Category.DYNAMIC_PRICES, true),
+        DYNAMIC_PRICE_UPDATE_MINUTES(Category.DYNAMIC_PRICES, false),
+        AUCTION(Category.AUCTION, false),
+        AUCTION_EXPIRATION_HOURS(Category.AUCTION, true),
+        MAX_ACTIVE_AUCTIONS_PER_PLAYER(Category.AUCTION, true),
+        ORDERS(Category.ORDERS, false),
+        ORDER_EXPIRATION_HOURS(Category.ORDERS, true),
+        MAX_ACTIVE_ORDERS_PER_PLAYER(Category.ORDERS, true),
+        TRANSACTION_LOG(Category.TRANSACTION_LOG, false),
+        TRANSACTION_LOG_RETENTION(Category.TRANSACTION_LOG, false),
+        DEFAULT_LANGUAGE(Category.LANGUAGE, true),
+        FORCE_LANGUAGE(Category.LANGUAGE, true);
 
         final Category category;
-        final String label;
-        final String description;
-        final String extra;
+        final boolean hasExtra;
 
-        Setting(Category category, String label, String description) {
-            this(category, label, description, null);
+        Setting(Category category, boolean hasExtra) {
+            this.category = category;
+            this.hasExtra = hasExtra;
         }
 
-        Setting(Category category, String label, String description, String extra) {
-            this.category = category;
-            this.label = label;
-            this.description = description;
-            this.extra = extra;
+        private String key(String part) {
+            return "economycraft.admin.settings." + name().toLowerCase(Locale.ROOT) + "." + part;
+        }
+
+        Component label(Translator t) {
+            return t.tr(key("name"));
+        }
+
+        Component description(Translator t) {
+            return t.tr(key("desc"));
+        }
+
+        Component extra(Translator t) {
+            return switch (this) {
+                case SEPARATOR -> t.tr(key("extra"), t.string(AdminSettingsTexts.KEYWORD_SPACE));
+                case CURRENCY_SYMBOL, CURRENCY_NAME -> t.tr(key("extra"), t.string(AdminSettingsTexts.KEYWORD_NONE));
+                default -> t.tr(key("extra"));
+            };
         }
     }
 
@@ -160,6 +182,7 @@ public final class AdminSettingsUi {
 
     private static class CategoriesMenu extends CompatMenu {
         private final ServerPlayer viewer;
+        private final Translator t;
         private final EconomyManager eco;
         private final SimpleContainer container = new SimpleContainer(SIZE);
         private final Category[] categories = Category.values();
@@ -167,6 +190,7 @@ public final class AdminSettingsUi {
         CategoriesMenu(int id, Inventory inv, ServerPlayer viewer, EconomyManager eco) {
             super(MenuType.GENERIC_9x5, id);
             this.viewer = viewer;
+            this.t = Translations.of(viewer);
             this.eco = eco;
 
             for (Slot slot : MenuUiSupport.readOnlyGridSlots(container, SIZE)) {
@@ -181,20 +205,21 @@ public final class AdminSettingsUi {
         private void render() {
             container.clearContent();
 
-            container.setItem(HEADER, MenuUiSupport.button(Items.BOOK, "Server Settings", ChatFormatting.YELLOW,
-                    MenuUiSupport.hint("Pick a category to change its settings."),
-                    MenuUiSupport.hint("Changes save straight to config.json.")));
+            container.setItem(HEADER, MenuUiSupport.button(Items.BOOK, t.tr("economycraft.admin.settings.header.name"), ChatFormatting.YELLOW,
+                    MenuUiSupport.hint(t.tr("economycraft.admin.settings.header.desc")),
+                    MenuUiSupport.hint(t.tr("economycraft.admin.settings.saves_to_config"))));
 
             for (int i = 0; i < categories.length && i < CATEGORY_SLOTS.length; i++) {
                 Category category = categories[i];
-                container.setItem(CATEGORY_SLOTS[i], MenuUiSupport.button(category.icon, category.label, ChatFormatting.AQUA,
-                        MenuUiSupport.hint(category.description),
-                        MenuUiSupport.labeledValue("Settings", String.valueOf(category.settings().size()),
+                container.setItem(CATEGORY_SLOTS[i], MenuUiSupport.button(category.icon, category.label(t), ChatFormatting.AQUA,
+                        MenuUiSupport.hint(category.description(t)),
+                        MenuUiSupport.labeledValue(t, t.tr("economycraft.admin.settings.name"), String.valueOf(category.settings().size()),
                                 MenuUiSupport.LABEL_PRIMARY_COLOR),
-                        MenuUiSupport.labeledValue("Click", "Open", MenuUiSupport.LABEL_SECONDARY_COLOR)));
+                        MenuUiSupport.labeledValue(t, t.tr("economycraft.common.click"), t.tr("economycraft.admin.settings.open"),
+                                MenuUiSupport.LABEL_SECONDARY_COLOR)));
             }
 
-            container.setItem(BACK, MenuUiSupport.backButton());
+            container.setItem(BACK, MenuUiSupport.backButton(t));
             MenuUiSupport.fillBackground(container);
         }
 
@@ -219,6 +244,7 @@ public final class AdminSettingsUi {
 
     private static class SettingsMenu extends CompatMenu {
         private final ServerPlayer viewer;
+        private final Translator t;
         private final EconomyManager eco;
         private final SimpleContainer container = new SimpleContainer(SIZE);
         private final Category category;
@@ -228,6 +254,7 @@ public final class AdminSettingsUi {
         SettingsMenu(int id, Inventory inv, ServerPlayer viewer, EconomyManager eco, Category category) {
             super(MenuType.GENERIC_9x5, id);
             this.viewer = viewer;
+            this.t = Translations.of(viewer);
             this.eco = eco;
             this.category = category;
             this.settings = category.settings();
@@ -246,36 +273,33 @@ public final class AdminSettingsUi {
             container.clearContent();
             EconomyConfig config = EconomyConfig.get();
 
-            container.setItem(HEADER, MenuUiSupport.button(category.icon, category.label, ChatFormatting.YELLOW,
-                    MenuUiSupport.hint(category.description),
-                    MenuUiSupport.hint("Changes save straight to config.json.")));
+            container.setItem(HEADER, MenuUiSupport.button(category.icon, category.label(t), ChatFormatting.YELLOW,
+                    MenuUiSupport.hint(category.description(t)),
+                    MenuUiSupport.hint(t.tr("economycraft.admin.settings.saves_to_config"))));
 
             for (int i = 0; i < settings.size(); i++) {
                 container.setItem(slots[i], buildItem(settings.get(i), config));
             }
 
-            container.setItem(BACK, MenuUiSupport.backButton());
+            container.setItem(BACK, MenuUiSupport.backButton(t));
             MenuUiSupport.fillBackground(container);
+        }
+
+        private static Component money(long amount) {
+            return Component.literal(EconomyCraft.formatMoney(amount));
         }
 
         private ItemStack buildItem(Setting setting, EconomyConfig config) {
             return switch (setting) {
-                case STARTING_BALANCE -> valueItem(setting, Items.GOLD_INGOT, EconomyCraft.formatMoney(config.economy.startingBalance));
-                case MAX_BALANCE -> valueItem(setting, Items.GOLD_BLOCK, EconomyCraft.formatMoney(config.economy.maxBalance));
-                case DAILY_REWARD -> valueItem(setting, Items.CLOCK, EconomyCraft.formatMoney(config.economy.dailyReward));
-                case DAILY_SELL_LIMIT -> valueItem(setting, Items.HOPPER, config.selling.dailyLimit <= 0
-                        ? "No limit" : EconomyCraft.formatMoney(config.selling.dailyLimit));
-                case TAX_RATE -> valueItem(setting, Items.PAPER, percent(config.economy.taxRate));
-                case SEPARATOR -> valueItem(setting, Items.NAME_TAG, "\"" + config.display.balanceSeparator + "\" gives "
-                        + EconomyCraft.formatMoney(1234567));
-                case CURRENCY_SYMBOL -> valueItem(setting, Items.GOLD_NUGGET, config.display.currencySymbol.isEmpty()
-                        ? "None, gives " + EconomyCraft.formatMoney(1234567)
-                        : "\"" + config.display.currencySymbol + "\" gives " + EconomyCraft.formatMoney(1234567));
-                case CURRENCY_POSITION -> valueItem(setting, Items.ARROW,
-                        (config.display.currencySymbolPosition == EconomyConfig.CurrencyPosition.SUFFIX ? "After" : "Before")
-                                + ", gives " + EconomyCraft.formatMoney(1234567));
-                case CURRENCY_NAME -> valueItem(setting, Items.WRITABLE_BOOK, config.display.currencyName.isEmpty()
-                        ? "Not set" : "\"" + config.display.currencyName + "\" gives " + EconomyCraft.formatMoneyChat(1234567));
+                case STARTING_BALANCE -> valueItem(setting, Items.GOLD_INGOT, money(config.economy.startingBalance));
+                case MAX_BALANCE -> valueItem(setting, Items.GOLD_BLOCK, money(config.economy.maxBalance));
+                case DAILY_REWARD -> valueItem(setting, Items.CLOCK, money(config.economy.dailyReward));
+                case DAILY_SELL_LIMIT -> valueItem(setting, Items.HOPPER, AdminSettingsTexts.dailyLimitValue(t, config.selling.dailyLimit));
+                case TAX_RATE -> valueItem(setting, Items.PAPER, Component.literal(AdminSettingsTexts.percent(config.economy.taxRate)));
+                case SEPARATOR -> valueItem(setting, Items.NAME_TAG, AdminSettingsTexts.separatorValue(t, config.display.balanceSeparator));
+                case CURRENCY_SYMBOL -> valueItem(setting, Items.GOLD_NUGGET, AdminSettingsTexts.currencySymbolValue(t, config.display.currencySymbol));
+                case CURRENCY_POSITION -> valueItem(setting, Items.ARROW, AdminSettingsTexts.currencyPositionValue(t, config.display.currencySymbolPosition));
+                case CURRENCY_NAME -> valueItem(setting, Items.WRITABLE_BOOK, AdminSettingsTexts.currencyNameValue(t, config.display.currencyName));
                 case SCOREBOARD -> toggleItem(setting, config.display.scoreboardEnabled);
                 case SHOP -> toggleItem(setting, config.shop.enabled);
                 case AUCTION -> toggleItem(setting, config.auction.enabled);
@@ -285,79 +309,105 @@ public final class AdminSettingsUi {
                 case STANDALONE -> toggleItem(setting, config.commands.standalone);
                 case STANDALONE_ADMIN -> toggleItem(setting, config.commands.standaloneAdmin);
                 case TRANSACTION_LOG -> toggleItem(setting, config.transactionLog.enabled);
-                case TRANSACTION_LOG_RETENTION -> valueItem(setting, Items.MAP, days(config.transactionLog.retentionDays));
+                case TRANSACTION_LOG_RETENTION -> valueItem(setting, Items.MAP,
+                        Component.literal(AdminSettingsTexts.days(t, config.transactionLog.retentionDays)));
                 case DYNAMIC_PRICES -> dynamicPricesItem(config);
-                case DYNAMIC_PRICE_MIN_MULT -> valueItem(setting, Items.PAPER, EconomyCraft.formatMultiplier(config.dynamicPrices.minMultiplier));
-                case DYNAMIC_PRICE_MAX_MULT -> valueItem(setting, Items.PAPER, EconomyCraft.formatMultiplier(config.dynamicPrices.maxMultiplier));
-                case DYNAMIC_PRICE_ACTIVE_DAYS -> valueItem(setting, Items.CLOCK, activeDaysLabel(config.dynamicPrices.minActiveDays));
-                case DYNAMIC_PRICE_UPDATE_MINUTES -> valueItem(setting, Items.REPEATER, minutes(config.dynamicPrices.updateMinutes));
-                case ORDER_EXPIRATION_HOURS -> valueItem(setting, Items.CLOCK, hours(config.orders.expirationHours));
-                case AUCTION_EXPIRATION_HOURS -> valueItem(setting, Items.CLOCK, hours(config.auction.expirationHours));
-                case MAX_ACTIVE_ORDERS_PER_PLAYER -> valueItem(setting, Items.WRITABLE_BOOK, limit(config.orders.maxActivePerPlayer));
-                case MAX_ACTIVE_AUCTIONS_PER_PLAYER -> valueItem(setting, Items.CHEST, limit(config.auction.maxActivePerPlayer));
+                case DYNAMIC_PRICE_MIN_MULT -> valueItem(setting, Items.PAPER,
+                        Component.literal(EconomyCraft.formatMultiplier(config.dynamicPrices.minMultiplier)));
+                case DYNAMIC_PRICE_MAX_MULT -> valueItem(setting, Items.PAPER,
+                        Component.literal(EconomyCraft.formatMultiplier(config.dynamicPrices.maxMultiplier)));
+                case DYNAMIC_PRICE_ACTIVE_DAYS -> valueItem(setting, Items.CLOCK,
+                        Component.literal(AdminSettingsTexts.activeDays(t, config.dynamicPrices.minActiveDays)));
+                case DYNAMIC_PRICE_UPDATE_MINUTES -> valueItem(setting, Items.REPEATER,
+                        Component.literal(AdminSettingsTexts.minutes(t, config.dynamicPrices.updateMinutes)));
+                case ORDER_EXPIRATION_HOURS -> valueItem(setting, Items.CLOCK,
+                        Component.literal(AdminSettingsTexts.hours(t, config.orders.expirationHours)));
+                case AUCTION_EXPIRATION_HOURS -> valueItem(setting, Items.CLOCK,
+                        Component.literal(AdminSettingsTexts.hours(t, config.auction.expirationHours)));
+                case MAX_ACTIVE_ORDERS_PER_PLAYER -> valueItem(setting, Items.WRITABLE_BOOK,
+                        Component.literal(AdminSettingsTexts.limit(t, config.orders.maxActivePerPlayer)));
+                case MAX_ACTIVE_AUCTIONS_PER_PLAYER -> valueItem(setting, Items.CHEST,
+                        Component.literal(AdminSettingsTexts.limit(t, config.auction.maxActivePerPlayer)));
+                case DEFAULT_LANGUAGE -> languageItem(setting, AdminSettingsTexts.languageValue(t, Translations.defaultLanguage()));
+                case FORCE_LANGUAGE -> toggleItem(setting, config.language.forceLanguage);
             };
         }
 
         private ItemStack dynamicPricesItem(EconomyConfig config) {
             List<Component> lore = new ArrayList<>();
-            lore.add(MenuUiSupport.hint(Setting.DYNAMIC_PRICES.description));
-            lore.add(MenuUiSupport.labeledValue("Now", config.dynamicPrices.enabled ? "On" : "Off",
-                    MenuUiSupport.LABEL_PRIMARY_COLOR));
-            lore.add(MenuUiSupport.labeledValue("Current multiplier",
+            lore.add(MenuUiSupport.hint(Setting.DYNAMIC_PRICES.description(t)));
+            lore.add(MenuUiSupport.labeledValue(t, t.tr("economycraft.common.now"),
+                    AdminSettingsTexts.onOff(t, config.dynamicPrices.enabled), MenuUiSupport.LABEL_PRIMARY_COLOR));
+            lore.add(MenuUiSupport.labeledValue(t, t.tr("economycraft.admin.settings.current_multiplier"),
                     EconomyCraft.formatMultiplier(eco.getDynamicPriceMultiplier()), MenuUiSupport.LABEL_PRIMARY_COLOR));
-            lore.add(MenuUiSupport.labeledValue("Click", config.dynamicPrices.enabled ? "Turn off" : "Turn on",
-                    MenuUiSupport.LABEL_SECONDARY_COLOR));
+            lore.add(MenuUiSupport.labeledValue(t, t.tr("economycraft.common.click"),
+                    AdminSettingsTexts.toggleAction(t, config.dynamicPrices.enabled), MenuUiSupport.LABEL_SECONDARY_COLOR));
             return MenuUiSupport.button(
                     config.dynamicPrices.enabled ? ItemsCompat.limeStainedGlassPane() : ItemsCompat.redStainedGlassPane(),
-                    Setting.DYNAMIC_PRICES.label, config.dynamicPrices.enabled ? ChatFormatting.GREEN : ChatFormatting.RED,
+                    Setting.DYNAMIC_PRICES.label(t), config.dynamicPrices.enabled ? ChatFormatting.GREEN : ChatFormatting.RED,
                     lore.toArray(new Component[0]));
         }
 
-        private ItemStack valueItem(Setting setting, Item icon, String current) {
+        private ItemStack valueItem(Setting setting, Item icon, Component current) {
             List<Component> lore = new ArrayList<>();
-            lore.add(MenuUiSupport.hint(setting.description));
-            if (setting.extra != null) lore.add(MenuUiSupport.italicHint(setting.extra));
-            lore.add(MenuUiSupport.labeledValue("Now", current, MenuUiSupport.LABEL_PRIMARY_COLOR));
-            lore.add(MenuUiSupport.labeledValue("Click", "Change it", MenuUiSupport.LABEL_SECONDARY_COLOR));
-            return MenuUiSupport.button(icon, setting.label, ChatFormatting.AQUA, lore.toArray(new Component[0]));
+            lore.add(MenuUiSupport.hint(setting.description(t)));
+            if (setting.hasExtra) lore.add(MenuUiSupport.italicHint(setting.extra(t)));
+            lore.add(MenuUiSupport.labeledValue(t, t.tr("economycraft.common.now"), current, MenuUiSupport.LABEL_PRIMARY_COLOR));
+            lore.add(MenuUiSupport.labeledValue(t, t.tr("economycraft.common.click"), t.tr("economycraft.admin.settings.change_it"),
+                    MenuUiSupport.LABEL_SECONDARY_COLOR));
+            return MenuUiSupport.button(icon, setting.label(t), ChatFormatting.AQUA, lore.toArray(new Component[0]));
         }
 
         private ItemStack toggleItem(Setting setting, boolean enabled) {
             List<Component> lore = new ArrayList<>();
-            lore.add(MenuUiSupport.hint(setting.description));
-            if (setting.extra != null) lore.add(MenuUiSupport.italicHint(setting.extra));
-            lore.add(MenuUiSupport.labeledValue("Now", enabled ? "On" : "Off", MenuUiSupport.LABEL_PRIMARY_COLOR));
-            lore.add(MenuUiSupport.labeledValue("Click", enabled ? "Turn off" : "Turn on",
+            lore.add(MenuUiSupport.hint(setting.description(t)));
+            if (setting.hasExtra) lore.add(MenuUiSupport.italicHint(setting.extra(t)));
+            lore.add(MenuUiSupport.labeledValue(t, t.tr("economycraft.common.now"), AdminSettingsTexts.onOff(t, enabled),
+                    MenuUiSupport.LABEL_PRIMARY_COLOR));
+            lore.add(MenuUiSupport.labeledValue(t, t.tr("economycraft.common.click"), AdminSettingsTexts.toggleAction(t, enabled),
                     MenuUiSupport.LABEL_SECONDARY_COLOR));
             return MenuUiSupport.button(
                     enabled ? ItemsCompat.limeStainedGlassPane() : ItemsCompat.redStainedGlassPane(),
-                    setting.label,
+                    setting.label(t),
                     enabled ? ChatFormatting.GREEN : ChatFormatting.RED,
                     lore.toArray(new Component[0]));
         }
 
-        private static String percent(double factor) {
-            return NumberInputUi.formatHundredths(Math.round(factor * 10000)) + "%";
+        private ItemStack languageItem(Setting setting, Component current) {
+            return MenuUiSupport.button(Items.NAME_TAG, setting.label(t), ChatFormatting.AQUA,
+                    MenuUiSupport.hint(setting.description(t)),
+                    MenuUiSupport.italicHint(setting.extra(t)),
+                    MenuUiSupport.labeledValue(t, t.tr("economycraft.common.now"), current, MenuUiSupport.LABEL_PRIMARY_COLOR),
+                    MenuUiSupport.labeledValue(t, t.tr("economycraft.common.click"), t.tr("economycraft.admin.settings.language.next"),
+                            MenuUiSupport.LABEL_SECONDARY_COLOR),
+                    MenuUiSupport.labeledValue(t, t.tr("economycraft.admin.right_click"), t.tr("economycraft.admin.settings.language.previous"),
+                            MenuUiSupport.LABEL_SECONDARY_COLOR));
         }
 
-        private static String days(long value) {
-            return value + (value == 1 ? " day" : " days");
+        private void cycleDefaultLanguage(boolean backwards) {
+            List<String> options = new ArrayList<>(Translations.languages());
+            int next = Math.floorMod(options.indexOf(Translations.defaultLanguage()) + (backwards ? -1 : 1), options.size());
+            EconomyConfig.get().language.defaultLanguage = options.get(next);
+            applyLanguageChange();
         }
 
-        private static String activeDaysLabel(long value) {
-            return value <= 0 ? "All players" : days(value);
+        private void toggleForceLanguage() {
+            EconomyConfig.Language language = EconomyConfig.get().language;
+            language.forceLanguage = !language.forceLanguage;
+            applyLanguageChange();
         }
 
-        private static String minutes(long value) {
-            return value + (value == 1 ? " minute" : " minutes");
+        private void applyLanguageChange() {
+            save(viewer);
+            TranslationsBootstrap.load(viewer.level().getServer());
+            eco.refreshScoreboardTitle();
+            open(viewer, eco, category);
         }
 
-        private static String hours(long value) {
-            return value <= 0 ? "Never expires" : value + (value == 1 ? " hour" : " hours");
-        }
-
-        private static String limit(long value) {
-            return value <= 0 ? "Unlimited" : String.valueOf(value);
+        private void reopenAfterSave(ServerPlayer p) {
+            save(p);
+            EconomySounds.click(p);
+            open(p, eco, category);
         }
 
         private void editMoney(Setting setting, long current, long min, Item icon,
@@ -367,39 +417,35 @@ public final class AdminSettingsUi {
 
         private void editMoney(Setting setting, long current, long min, long max, Item icon,
                                java.util.function.LongConsumer apply) {
-            NumberInputUi.openMoney(viewer, setting.label, new ItemStack(icon), setting.label, current, min,
+            NumberInputUi.openMoney(viewer, setting.label(t), new ItemStack(icon), setting.label(t), current, min,
                     max,
                     (p, next) -> {
                         apply.accept(next);
-                        save(p);
-                        EconomySounds.click(p);
-                        open(p, eco, category);
+                        reopenAfterSave(p);
                     },
                     p -> open(p, eco, category));
         }
 
         private void editPercent(Setting setting, double current, Item icon,
                                  java.util.function.DoubleConsumer apply) {
-            NumberInputUi.openDecimal(viewer, setting.label, new ItemStack(icon), setting.label,
+            NumberInputUi.openDecimal(viewer, setting.label(t), new ItemStack(icon), setting.label(t),
                     Math.round(current * 10000), 0, 10000, "%",
                     (p, hundredths) -> {
                         apply.accept(hundredths / 10000.0);
-                        save(p);
-                        EconomySounds.click(p);
-                        open(p, eco, category);
+                        reopenAfterSave(p);
                     },
                     p -> open(p, eco, category));
         }
 
-        private void editRetentionDays(Setting setting, long current, Item icon,
-                                       java.util.function.LongConsumer apply) {
-            NumberInputUi.open(viewer, setting.label, new ItemStack(icon), setting.label, current,
-                    EconomyConfig.MIN_TRANSACTION_LOG_RETENTION_DAYS, Integer.MAX_VALUE,
-                    new int[]{30, 7, 1}, SettingsMenu::days,
-                    "Confirm", null,
+        private void editWhole(Setting setting, long current, long min, int[] steps, LongFunction<String> format, Item icon,
+                               java.util.function.LongConsumer apply, boolean refreshPrices) {
+            NumberInputUi.open(viewer, setting.label(t), new ItemStack(icon), setting.label(t), current,
+                    min, Integer.MAX_VALUE, steps, format,
+                    t.tr("economycraft.common.button.confirm"), null,
                     (p, next) -> {
                         apply.accept(next);
                         save(p);
+                        if (refreshPrices) eco.refreshDynamicPrices();
                         EconomySounds.click(p);
                         open(p, eco, category);
                     },
@@ -408,7 +454,7 @@ public final class AdminSettingsUi {
 
         private void editMultiplier(Setting setting, double current, Item icon,
                                     java.util.function.DoubleConsumer apply) {
-            NumberInputUi.openDecimal(viewer, setting.label, new ItemStack(icon), setting.label,
+            NumberInputUi.openDecimal(viewer, setting.label(t), new ItemStack(icon), setting.label(t),
                     Math.round(current * 100), Math.round(EconomyConfig.MIN_DYNAMIC_PRICE_MULTIPLIER * 100),
                     Math.round(EconomyConfig.MAX_DYNAMIC_PRICE_MULTIPLIER * 100), "x",
                     (p, hundredths) -> {
@@ -422,43 +468,13 @@ public final class AdminSettingsUi {
                     p -> open(p, eco, category));
         }
 
-        private void editActiveDays(Setting setting, long current, Item icon,
-                                    java.util.function.LongConsumer apply) {
-            NumberInputUi.open(viewer, setting.label, new ItemStack(icon), setting.label, current,
-                    0, Integer.MAX_VALUE, new int[]{30, 7, 1}, SettingsMenu::activeDaysLabel,
-                    "Confirm", null,
-                    (p, next) -> {
-                        apply.accept(next);
-                        save(p);
-                        eco.refreshDynamicPrices();
-                        EconomySounds.click(p);
-                        open(p, eco, category);
-                    },
-                    p -> open(p, eco, category));
-        }
-
-        private void editUpdateMinutes(Setting setting, long current, Item icon,
-                                       java.util.function.LongConsumer apply) {
-            NumberInputUi.open(viewer, setting.label, new ItemStack(icon), setting.label, current,
-                    EconomyConfig.MIN_DYNAMIC_PRICE_UPDATE_MINUTES, Integer.MAX_VALUE,
-                    new int[]{60, 10, 1}, SettingsMenu::minutes,
-                    "Confirm", null,
-                    (p, next) -> {
-                        apply.accept(next);
-                        save(p);
-                        EconomySounds.click(p);
-                        open(p, eco, category);
-                    },
-                    p -> open(p, eco, category));
-        }
-
-        private void editCurrencyText(Setting setting, String current, Item icon, String placeholder,
-                                      java.util.function.Function<String, String> problem,
+        private void editCurrencyText(Setting setting, String current, Item icon, Component placeholder,
+                                      java.util.function.Function<String, EconomyConfig.TextProblem> problem,
                                       java.util.function.Consumer<String> apply) {
-            TextInputUi.open(viewer, setting.label, current, icon, "Use: ", placeholder,
+            TextInputUi.open(viewer, setting.label(t), current, icon, v -> TextInputUi.useLabel(t, v), placeholder,
                     (p, text) -> {
-                        String value = text.equalsIgnoreCase("none") ? "" : text.trim();
-                        String error = problem.apply(value);
+                        String value = AdminSettingsTexts.isKeyword(t, text, "none", AdminSettingsTexts.KEYWORD_NONE) ? "" : text.trim();
+                        EconomyConfig.TextProblem error = problem.apply(value);
                         if (error != null) {
                             rejectText(p, setting, error);
                         } else {
@@ -470,38 +486,9 @@ public final class AdminSettingsUi {
                     });
         }
 
-        private static void rejectText(ServerPlayer player, Setting setting, String error) {
+        private void rejectText(ServerPlayer player, Setting setting, EconomyConfig.TextProblem error) {
             EconomySounds.failure(player);
-            player.sendSystemMessage(Component.literal(setting.label + " not changed: it " + error + ".")
-                    .withStyle(ChatFormatting.RED));
-        }
-
-        private void editHours(Setting setting, long current, Item icon,
-                               java.util.function.LongConsumer apply) {
-            NumberInputUi.open(viewer, setting.label, new ItemStack(icon), setting.label, current,
-                    0, Integer.MAX_VALUE, new int[]{168, 24, 1}, SettingsMenu::hours,
-                    "Confirm", null,
-                    (p, next) -> {
-                        apply.accept(next);
-                        save(p);
-                        EconomySounds.click(p);
-                        open(p, eco, category);
-                    },
-                    p -> open(p, eco, category));
-        }
-
-        private void editLimit(Setting setting, long current, Item icon,
-                               java.util.function.LongConsumer apply) {
-            NumberInputUi.open(viewer, setting.label, new ItemStack(icon), setting.label, current,
-                    0, Integer.MAX_VALUE, new int[]{100, 10, 5, 1}, SettingsMenu::limit,
-                    "Confirm", null,
-                    (p, next) -> {
-                        apply.accept(next);
-                        save(p);
-                        EconomySounds.click(p);
-                        open(p, eco, category);
-                    },
-                    p -> open(p, eco, category));
+            player.sendSystemMessage(AdminSettingsTexts.rejected(t, setting.label(t), error));
         }
 
         @Override
@@ -532,11 +519,13 @@ public final class AdminSettingsUi {
                         v -> EconomyConfig.get().selling.dailyLimit = v);
                 case TAX_RATE -> editPercent(setting, config.economy.taxRate, Items.PAPER,
                         v -> EconomyConfig.get().economy.taxRate = v);
-                case SEPARATOR -> TextInputUi.open(viewer, "Number separator", config.display.balanceSeparator,
-                        Items.NAME_TAG, "Use: ", "Type one character",
+                case SEPARATOR -> TextInputUi.open(viewer, t.tr("economycraft.admin.settings.separator.title"),
+                        config.display.balanceSeparator, Items.NAME_TAG, v -> TextInputUi.useLabel(t, v),
+                        t.tr("economycraft.admin.settings.separator.placeholder"),
                         (p, text) -> {
-                            String separator = text.equalsIgnoreCase("space") ? " " : text.substring(0, 1);
-                            String error = EconomyConfig.textProblem(separator);
+                            String separator = AdminSettingsTexts.isKeyword(t, text, "space", AdminSettingsTexts.KEYWORD_SPACE)
+                                    ? " " : text.substring(0, 1);
+                            EconomyConfig.TextProblem error = EconomyConfig.textIssue(separator);
                             if (error != null) {
                                 rejectText(p, setting, error);
                             } else {
@@ -547,7 +536,7 @@ public final class AdminSettingsUi {
                             open(p, eco, category);
                         });
                 case CURRENCY_SYMBOL -> editCurrencyText(setting, config.display.currencySymbol, Items.GOLD_NUGGET,
-                        "Type a symbol", EconomyConfig::currencySymbolProblem,
+                        t.tr("economycraft.admin.settings.currency_symbol.placeholder"), EconomyConfig::currencySymbolIssue,
                         v -> EconomyConfig.get().display.currencySymbol = v);
                 case CURRENCY_POSITION -> {
                     config.display.currencySymbolPosition =
@@ -557,7 +546,7 @@ public final class AdminSettingsUi {
                     render();
                 }
                 case CURRENCY_NAME -> editCurrencyText(setting, config.display.currencyName, Items.WRITABLE_BOOK,
-                        "Type a name", EconomyConfig::currencyNameProblem,
+                        t.tr("economycraft.common.input.type_name"), EconomyConfig::currencyNameIssue,
                         v -> EconomyConfig.get().display.currencyName = v);
                 case SCOREBOARD -> {
                     eco.toggleScoreboard();
@@ -604,8 +593,10 @@ public final class AdminSettingsUi {
                     save(viewer);
                     render();
                 }
-                case TRANSACTION_LOG_RETENTION -> editRetentionDays(setting, config.transactionLog.retentionDays,
-                        Items.MAP, v -> EconomyConfig.get().transactionLog.retentionDays = (int) v);
+                case TRANSACTION_LOG_RETENTION -> editWhole(setting, config.transactionLog.retentionDays,
+                        EconomyConfig.MIN_TRANSACTION_LOG_RETENTION_DAYS, new int[]{30, 7, 1},
+                        v -> AdminSettingsTexts.days(t, v), Items.MAP,
+                        v -> EconomyConfig.get().transactionLog.retentionDays = (int) v, false);
                 case DYNAMIC_PRICES -> {
                     config.dynamicPrices.enabled = !config.dynamicPrices.enabled;
                     save(viewer);
@@ -616,18 +607,27 @@ public final class AdminSettingsUi {
                         v -> EconomyConfig.get().dynamicPrices.minMultiplier = v);
                 case DYNAMIC_PRICE_MAX_MULT -> editMultiplier(setting, config.dynamicPrices.maxMultiplier, Items.PAPER,
                         v -> EconomyConfig.get().dynamicPrices.maxMultiplier = v);
-                case DYNAMIC_PRICE_ACTIVE_DAYS -> editActiveDays(setting, config.dynamicPrices.minActiveDays, Items.CLOCK,
-                        v -> EconomyConfig.get().dynamicPrices.minActiveDays = (int) v);
-                case DYNAMIC_PRICE_UPDATE_MINUTES -> editUpdateMinutes(setting, config.dynamicPrices.updateMinutes, Items.REPEATER,
-                        v -> EconomyConfig.get().dynamicPrices.updateMinutes = (int) v);
-                case ORDER_EXPIRATION_HOURS -> editHours(setting, config.orders.expirationHours, Items.CLOCK,
-                        v -> EconomyConfig.get().orders.expirationHours = (int) v);
-                case AUCTION_EXPIRATION_HOURS -> editHours(setting, config.auction.expirationHours, Items.CLOCK,
-                        v -> EconomyConfig.get().auction.expirationHours = (int) v);
-                case MAX_ACTIVE_ORDERS_PER_PLAYER -> editLimit(setting, config.orders.maxActivePerPlayer, Items.WRITABLE_BOOK,
-                        v -> EconomyConfig.get().orders.maxActivePerPlayer = (int) v);
-                case MAX_ACTIVE_AUCTIONS_PER_PLAYER -> editLimit(setting, config.auction.maxActivePerPlayer, Items.CHEST,
-                        v -> EconomyConfig.get().auction.maxActivePerPlayer = (int) v);
+                case DYNAMIC_PRICE_ACTIVE_DAYS -> editWhole(setting, config.dynamicPrices.minActiveDays, 0,
+                        new int[]{30, 7, 1}, v -> AdminSettingsTexts.activeDays(t, v), Items.CLOCK,
+                        v -> EconomyConfig.get().dynamicPrices.minActiveDays = (int) v, true);
+                case DYNAMIC_PRICE_UPDATE_MINUTES -> editWhole(setting, config.dynamicPrices.updateMinutes,
+                        EconomyConfig.MIN_DYNAMIC_PRICE_UPDATE_MINUTES, new int[]{60, 10, 1},
+                        v -> AdminSettingsTexts.minutes(t, v), Items.REPEATER,
+                        v -> EconomyConfig.get().dynamicPrices.updateMinutes = (int) v, false);
+                case ORDER_EXPIRATION_HOURS -> editWhole(setting, config.orders.expirationHours, 0,
+                        new int[]{168, 24, 1}, v -> AdminSettingsTexts.hours(t, v), Items.CLOCK,
+                        v -> EconomyConfig.get().orders.expirationHours = (int) v, false);
+                case AUCTION_EXPIRATION_HOURS -> editWhole(setting, config.auction.expirationHours, 0,
+                        new int[]{168, 24, 1}, v -> AdminSettingsTexts.hours(t, v), Items.CLOCK,
+                        v -> EconomyConfig.get().auction.expirationHours = (int) v, false);
+                case MAX_ACTIVE_ORDERS_PER_PLAYER -> editWhole(setting, config.orders.maxActivePerPlayer, 0,
+                        new int[]{100, 10, 5, 1}, v -> AdminSettingsTexts.limit(t, v), Items.WRITABLE_BOOK,
+                        v -> EconomyConfig.get().orders.maxActivePerPlayer = (int) v, false);
+                case MAX_ACTIVE_AUCTIONS_PER_PLAYER -> editWhole(setting, config.auction.maxActivePerPlayer, 0,
+                        new int[]{100, 10, 5, 1}, v -> AdminSettingsTexts.limit(t, v), Items.CHEST,
+                        v -> EconomyConfig.get().auction.maxActivePerPlayer = (int) v, false);
+                case DEFAULT_LANGUAGE -> cycleDefaultLanguage(kind == ClickKind.PICKUP && dragType == 1);
+                case FORCE_LANGUAGE -> toggleForceLanguage();
             }
             return true;
         }

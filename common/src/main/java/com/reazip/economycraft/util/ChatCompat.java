@@ -1,6 +1,8 @@
 package com.reazip.economycraft.util;
 
 import com.mojang.logging.LogUtils;
+import com.reazip.economycraft.api.v1.Translations;
+import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.ClickEvent;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
@@ -76,6 +78,24 @@ public final class ChatCompat {
         }
 
         return null;
+    }
+
+    public static Component commandPrompt(Component prefix, Component label, ClickEvent event) {
+        return prefix.copy().withStyle(ChatFormatting.YELLOW)
+                .append(label.copy().withStyle(s -> s.withUnderlined(true).withColor(ChatFormatting.GREEN).withClickEvent(event)));
+    }
+
+    public static void sendCommandPrompt(ServerPlayer target, Component prefix, Component label, String command) {
+        ClickEvent event = runCommandEvent(command);
+        if (event != null) {
+            target.sendSystemMessage(commandPrompt(prefix, label, event));
+        } else {
+            sendRunCommandTellraw(target, prefix.getString(), label.getString(), command);
+        }
+    }
+
+    public static void sendClaimPrompt(ServerPlayer target, Component prefix) {
+        sendCommandPrompt(target, prefix, Translations.of(target).tr("economycraft.common.prompt.claim"), "/eco deliveries");
     }
 
     public static void sendRunCommandTellraw(ServerPlayer target, String prefixText, String labelText, String cmd) {

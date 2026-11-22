@@ -2,6 +2,8 @@ package com.reazip.economycraft.util;
 
 import com.reazip.economycraft.EconomyCraft;
 import com.reazip.economycraft.EconomyManager;
+import com.reazip.economycraft.api.v1.Translations;
+import com.reazip.economycraft.api.v1.Translator;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.chat.Component;
@@ -30,12 +32,18 @@ public final class PlayerPickerUi {
 
     public record Target(UUID id, String name, long balance) {}
 
-    public static void open(ServerPlayer player, String title, boolean includeSelf,
+    public static void open(ServerPlayer player, Component title, boolean includeSelf,
                             BiConsumer<ServerPlayer, Target> onPick, Consumer<ServerPlayer> onCancel) {
         open(player, title, includeSelf, null, 0, onPick, onCancel);
     }
 
-    private static void open(ServerPlayer player, String title, boolean includeSelf, @Nullable String query, int page,
+    @Deprecated
+    public static void open(ServerPlayer player, String title, boolean includeSelf,
+                            BiConsumer<ServerPlayer, Target> onPick, Consumer<ServerPlayer> onCancel) {
+        open(player, Component.literal(title), includeSelf, null, 0, onPick, onCancel);
+    }
+
+    private static void open(ServerPlayer player, Component title, boolean includeSelf, @Nullable String query, int page,
                              BiConsumer<ServerPlayer, Target> onPick, Consumer<ServerPlayer> onCancel) {
         MenuUiSupport.openMenu(player, title, (id, inv) ->
                 new PickerMenu(id, inv, player, title, includeSelf, query, page, onPick, onCancel));
@@ -43,7 +51,8 @@ public final class PlayerPickerUi {
 
     private static class PickerMenu extends CompatMenu {
         private final ServerPlayer viewer;
-        private final String title;
+        private final Translator t;
+        private final Component title;
         private final boolean includeSelf;
         @Nullable private final String query;
         private final BiConsumer<ServerPlayer, Target> onPick;
@@ -55,19 +64,20 @@ public final class PlayerPickerUi {
         private final int nav;
         private int page;
 
-        PickerMenu(int id, Inventory inv, ServerPlayer viewer, String title, boolean includeSelf,
+        PickerMenu(int id, Inventory inv, ServerPlayer viewer, Component title, boolean includeSelf,
                    @Nullable String query, int page,
                    BiConsumer<ServerPlayer, Target> onPick, Consumer<ServerPlayer> onCancel) {
             this(id, inv, viewer, title, includeSelf, query, page, onPick, onCancel,
                     collect(viewer, includeSelf, query));
         }
 
-        private PickerMenu(int id, Inventory inv, ServerPlayer viewer, String title, boolean includeSelf,
+        private PickerMenu(int id, Inventory inv, ServerPlayer viewer, Component title, boolean includeSelf,
                            @Nullable String query, int page,
                            BiConsumer<ServerPlayer, Target> onPick, Consumer<ServerPlayer> onCancel,
                            List<Target> resolved) {
             super(MenuUiSupport.getMenuType(MenuUiSupport.requiredRows(resolved.size())), id);
             this.viewer = viewer;
+            this.t = Translations.of(viewer);
             this.title = title;
             this.includeSelf = includeSelf;
             this.query = query;
@@ -133,31 +143,31 @@ public final class PlayerPickerUi {
 
                 Target target = targets.get(index);
                 ServerPlayer online = server.getPlayerList().getPlayer(target.id());
-                ItemStack head = MenuUiSupport.createBalanceItem(eco, target.id(), online, target.name());
+                ItemStack head = MenuUiSupport.createBalanceItem(t, eco, target.id(), online, target.name());
                 List<Component> lore = new ArrayList<>();
-                lore.add(MenuUiSupport.balanceLore(target.balance()));
-                lore.add(MenuUiSupport.labeledValue("Status", online != null ? "Online" : "Offline",
+                lore.add(MenuUiSupport.balanceLore(t, target.balance()));
+                lore.add(MenuUiSupport.labeledValue(t, t.tr("economycraft.common.status"), online != null ? t.tr("economycraft.common.online") : t.tr("economycraft.common.offline"),
                         MenuUiSupport.LABEL_PRIMARY_COLOR));
-                lore.add(MenuUiSupport.labeledValue("Click", "Choose this player", MenuUiSupport.LABEL_SECONDARY_COLOR));
+                lore.add(MenuUiSupport.labeledValue(t, t.tr("economycraft.common.click"), t.tr("economycraft.picker.player.choose"), MenuUiSupport.LABEL_SECONDARY_COLOR));
                 head.set(DataComponents.LORE, new ItemLore(lore));
                 container.setItem(i, head);
             }
 
             if (targets.isEmpty()) {
-                container.setItem(Math.min(4, gridSlots - 1), MenuUiSupport.button(Items.BOOK, "No players found",
+                container.setItem(Math.min(4, gridSlots - 1), MenuUiSupport.button(Items.BOOK, t.tr("economycraft.picker.player.empty.name"),
                         ChatFormatting.YELLOW,
-                        MenuUiSupport.hint(searching() ? "Nothing matched \"" + query + "\"" : "Nobody has an account yet")));
+                        MenuUiSupport.hint(searching() ? t.tr("economycraft.common.search.nothing_matched", query) : t.tr("economycraft.picker.player.empty.desc"))));
             }
 
-            container.setItem(nav, MenuUiSupport.backButton());
-            if (page > 0) container.setItem(nav + 3, MenuUiSupport.prevPageButton());
-            container.setItem(nav + 4, MenuUiSupport.pageIndicator(page, totalPages));
-            if (start + gridSlots < targets.size()) container.setItem(nav + 5, MenuUiSupport.nextPageButton());
+            container.setItem(nav, MenuUiSupport.backButton(t));
+            if (page > 0) container.setItem(nav + 3, MenuUiSupport.prevPageButton(t));
+            container.setItem(nav + 4, MenuUiSupport.pageIndicator(t, page, totalPages));
+            if (start + gridSlots < targets.size()) container.setItem(nav + 5, MenuUiSupport.nextPageButton(t));
 
             container.setItem(nav + 8, searching()
-                    ? MenuUiSupport.clearSearchButton(query)
-                    : MenuUiSupport.button(Items.COMPASS, "Search", ChatFormatting.GREEN,
-                            MenuUiSupport.hint("Find a player by name")));
+                    ? MenuUiSupport.clearSearchButton(t, query)
+                    : MenuUiSupport.button(Items.COMPASS, t.tr("economycraft.common.button.search"), ChatFormatting.GREEN,
+                            MenuUiSupport.hint(t.tr("economycraft.picker.player.search.desc"))));
 
             MenuUiSupport.fillFooter(container);
         }
@@ -171,14 +181,14 @@ public final class PlayerPickerUi {
                 int index = page * gridSlots + slot;
                 if (index < targets.size()) {
                     EconomySounds.click(viewer);
-                    viewer.closeContainer();
+                    MenuUiSupport.close(viewer);
                     onPick.accept(viewer, targets.get(index));
                 }
                 return true;
             }
             if (slot == nav) {
                 EconomySounds.click(viewer);
-                viewer.closeContainer();
+                MenuUiSupport.close(viewer);
                 if (onCancel != null) onCancel.accept(viewer);
                 return true;
             }
@@ -199,7 +209,7 @@ public final class PlayerPickerUi {
                 if (searching()) {
                     open(viewer, title, includeSelf, null, 0, onPick, onCancel);
                 } else {
-                    TextInputUi.openSearch(viewer, "Search players",
+                    TextInputUi.openSearch(viewer, t.tr("economycraft.picker.player.search.title"),
                             (p, q) -> open(p, title, includeSelf, q, 0, onPick, onCancel));
                 }
                 return true;

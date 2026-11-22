@@ -5,6 +5,8 @@ import com.reazip.economycraft.EconomyCraft;
 import com.reazip.economycraft.EconomyManager;
 import com.reazip.economycraft.HubUi;
 import com.reazip.economycraft.SellService;
+import com.reazip.economycraft.api.v1.Translations;
+import com.reazip.economycraft.api.v1.Translator;
 import com.reazip.economycraft.orders.OrdersUi;
 import com.reazip.economycraft.util.ChatCompat;
 import com.reazip.economycraft.util.ClickKind;
@@ -15,6 +17,7 @@ import com.reazip.economycraft.util.EconomyPermissions.Nodes;
 import com.reazip.economycraft.util.EconomySounds;
 import com.reazip.economycraft.util.ExpirationUtil;
 import com.reazip.economycraft.util.ItemPickerUi;
+import com.reazip.economycraft.util.ItemSearch;
 import com.reazip.economycraft.util.MenuUiSupport;
 import com.reazip.economycraft.util.NumberInputUi;
 import com.reazip.economycraft.util.SortMode;
@@ -22,7 +25,6 @@ import com.reazip.economycraft.util.TextInputUi;
 import com.reazip.economycraft.util.MoneyMath;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.component.DataComponents;
-import net.minecraft.network.chat.ClickEvent;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.SimpleContainer;
@@ -51,19 +53,22 @@ public final class AuctionUi {
     }
 
     static void open(ServerPlayer player, AuctionManager auctions, int page, @Nullable String query, SortMode sort, boolean mineOnly) {
+        Translator t = Translations.of(player);
         if (!MenuUiSupport.checkOrDeny(player, EconomyPermissions.checkCommand(player, Nodes.COMMAND_AUCTION))) return;
-        MenuUiSupport.openMenu(player, "Auction House", (id, inv) -> new AuctionMenu(id, inv, auctions, player, page, query, sort, mineOnly));
+        MenuUiSupport.openMenu(player, t.tr("economycraft.auction.title"), (id, inv) -> new AuctionMenu(id, inv, auctions, player, page, query, sort, mineOnly));
     }
 
     private static void openConfirm(ServerPlayer player, AuctionManager auctions, AuctionListing listing,
                                     @Nullable String query, SortMode sort, boolean mineOnly) {
-        MenuUiSupport.openMenu(player, "Confirm", (id, inv) ->
+        Translator t = Translations.of(player);
+        MenuUiSupport.openMenu(player, t.tr("economycraft.common.button.confirm"), (id, inv) ->
                 new ConfirmMenu(id, inv, auctions, listing, player, query, sort, mineOnly));
     }
 
     private static void openRemove(ServerPlayer player, AuctionManager auctions, AuctionListing listing,
                                    @Nullable String query, SortMode sort, boolean mineOnly) {
-        MenuUiSupport.openMenu(player, "Remove", (id, inv) ->
+        Translator t = Translations.of(player);
+        MenuUiSupport.openMenu(player, t.tr("economycraft.auction.remove.title"), (id, inv) ->
                 new RemoveMenu(id, inv, auctions, listing, player, query, sort, mineOnly));
     }
 
@@ -72,33 +77,30 @@ public final class AuctionUi {
         return EconomyCraft.getManager(player.level().getServer()).getBalance(player.getUUID(), true) >= total;
     }
 
-    private static Component createPriceLore(long price, long tax) {
-        StringBuilder value = new StringBuilder(EconomyCraft.formatMoney(price));
-        if (tax > 0) {
-            value.append(" (+").append(EconomyCraft.formatMoney(tax)).append(" tax)");
-        }
-        return MenuUiSupport.labeledValue("Price", value.toString(), MenuUiSupport.LABEL_PRIMARY_COLOR);
+    private static Component createPriceLore(Translator t, long price, long tax) {
+        return MenuUiSupport.labeledValue(t, t.tr("economycraft.common.price"), MenuUiSupport.moneyWithTax(t, price, tax, true), MenuUiSupport.LABEL_PRIMARY_COLOR);
     }
 
     private static void startListing(ServerPlayer player, AuctionManager auctions) {
+        Translator t = Translations.of(player);
         if (auctions.hasReachedLimit(player.getUUID())) {
             EconomySounds.failure(player);
-            player.sendSystemMessage(MenuUiSupport.line("You have reached your limit of "
-                    + auctions.getEffectiveLimit(player.getUUID()) + " active listing(s).", ChatFormatting.RED));
+            player.sendSystemMessage(MenuUiSupport.line(t.tr("economycraft.auction.error.limit_reached", auctions.getEffectiveLimit(player.getUUID())), ChatFormatting.RED));
             open(player, auctions);
             return;
         }
-        ItemPickerUi.open(player, "Pick an item to sell", ItemPickerUi.Source.INVENTORY, null,
+        ItemPickerUi.open(player, t.tr("economycraft.auction.list.pick_title"), ItemPickerUi.Source.INVENTORY, null,
                 (picker, choice) -> chooseAmount(picker, auctions, choice),
                 p -> open(p, auctions));
     }
 
     private static void chooseAmount(ServerPlayer player, AuctionManager auctions, ItemPickerUi.Choice choice) {
+        Translator t = Translations.of(player);
         ItemStack prototype = choice.prototype();
         int max = Math.min(choice.heldCount(), prototype.getMaxStackSize());
         if (max <= 0) {
             EconomySounds.failure(player);
-            player.sendSystemMessage(MenuUiSupport.line("You no longer have that item.", ChatFormatting.RED));
+            player.sendSystemMessage(MenuUiSupport.line(t.tr("economycraft.auction.error.item_gone"), ChatFormatting.RED));
             open(player, auctions);
             return;
         }
@@ -107,14 +109,15 @@ public final class AuctionUi {
             return;
         }
 
-        NumberInputUi.openCount(player, "How many?", prototype, "Amount", max, 1, max,
+        NumberInputUi.openCount(player, t.tr("economycraft.common.how_many"), prototype, t.tr("economycraft.common.amount"), max, 1, max,
                 (p, amount) -> choosePrice(p, auctions, prototype, amount.intValue()),
                 p -> startListing(p, auctions));
     }
 
     private static void choosePrice(ServerPlayer player, AuctionManager auctions, ItemStack prototype, int amount) {
-        NumberInputUi.openMoney(player, "Set your price", prototype.copyWithCount(amount), "Price",
-                100, 1, EconomyManager.maxBalance(), "Confirm and list", price -> listingLore(amount, price),
+        Translator t = Translations.of(player);
+        NumberInputUi.openMoney(player, t.tr("economycraft.auction.list.price_title"), prototype.copyWithCount(amount), t.tr("economycraft.common.price"),
+                100, 1, EconomyManager.maxBalance(), t.tr("economycraft.auction.list.confirm"), price -> listingLore(t, amount, price),
                 (p, price) -> createListing(p, auctions, prototype, amount, price),
                 p -> backFromPrice(player, auctions, prototype));
     }
@@ -128,36 +131,35 @@ public final class AuctionUi {
         }
     }
 
-    private static List<Component> listingLore(int amount, long price) {
+    private static List<Component> listingLore(Translator t, int amount, long price) {
         long tax = MoneyMath.tax(price);
         List<Component> lore = new ArrayList<>();
-        lore.add(MenuUiSupport.labeledValue("Amount", String.valueOf(amount), MenuUiSupport.LABEL_PRIMARY_COLOR));
-        lore.add(MenuUiSupport.labeledValue("You receive", EconomyCraft.formatMoney(price),
+        lore.add(MenuUiSupport.labeledValue(t, t.tr("economycraft.common.amount"), String.valueOf(amount), MenuUiSupport.LABEL_PRIMARY_COLOR));
+        lore.add(MenuUiSupport.labeledValue(t, t.tr("economycraft.auction.list.you_receive"), EconomyCraft.formatMoney(price),
                 MenuUiSupport.LABEL_PRIMARY_COLOR));
         if (tax > 0) {
-            lore.add(MenuUiSupport.hint("The buyer pays " + EconomyCraft.formatMoney(price + tax)));
+            lore.add(MenuUiSupport.hint(t.tr("economycraft.auction.list.buyer_pays", EconomyCraft.formatMoney(price + tax))));
         }
         return lore;
     }
 
     private static void createListing(ServerPlayer player, AuctionManager auctions, ItemStack prototype, int amount, long price) {
+        Translator t = Translations.of(player);
         if (!EconomyConfig.get().auction.enabled) {
             EconomySounds.failure(player);
-            player.sendSystemMessage(MenuUiSupport.line("The auction house is disabled.", ChatFormatting.RED));
-            player.closeContainer();
+            player.sendSystemMessage(MenuUiSupport.line(t.tr("economycraft.auction.error.disabled"), ChatFormatting.RED));
+            MenuUiSupport.close(player);
             return;
         }
         if (auctions.hasReachedLimit(player.getUUID())) {
             EconomySounds.failure(player);
-            player.sendSystemMessage(MenuUiSupport.line("You have reached your limit of "
-                    + auctions.getEffectiveLimit(player.getUUID()) + " active listing(s).", ChatFormatting.RED));
+            player.sendSystemMessage(MenuUiSupport.line(t.tr("economycraft.auction.error.limit_reached", auctions.getEffectiveLimit(player.getUUID())), ChatFormatting.RED));
             open(player, auctions);
             return;
         }
         if (!takeFromInventory(player, prototype, amount)) {
             EconomySounds.failure(player);
-            player.sendSystemMessage(MenuUiSupport.line("You no longer have " + amount + "x "
-                    + prototype.getHoverName().getString() + ".", ChatFormatting.RED));
+            player.sendSystemMessage(MenuUiSupport.line(t.tr("economycraft.auction.error.no_longer_have", amount, Translations.itemName(prototype)), ChatFormatting.RED));
             open(player, auctions);
             return;
         }
@@ -172,10 +174,7 @@ public final class AuctionUi {
 
         long tax = MoneyMath.tax(price);
         EconomySounds.success(player);
-        player.sendSystemMessage(Component.literal("Listed " + amount + "x " + prototype.getHoverName().getString()
-                        + " for " + EconomyCraft.formatMoneyChat(price)
-                        + (tax > 0 ? " (buyers pay " + EconomyCraft.formatMoneyChat(price + tax) + ")" : ""))
-                .withStyle(ChatFormatting.GREEN));
+        player.sendSystemMessage(AuctionTexts.listed(t, amount, Translations.itemName(prototype), price, tax));
         open(player, auctions);
     }
 
@@ -185,21 +184,10 @@ public final class AuctionUi {
         return true;
     }
 
-    private static void sendStoredMessage(ServerPlayer player) {
-        ClickEvent ev = ChatCompat.runCommandEvent("/eco deliveries");
-        if (ev != null) {
-            player.sendSystemMessage(Component.literal("Item stored: ")
-                    .withStyle(ChatFormatting.YELLOW)
-                    .append(Component.literal("[Claim]")
-                            .withStyle(s -> s.withUnderlined(true).withColor(ChatFormatting.GREEN).withClickEvent(ev))));
-        } else {
-            ChatCompat.sendRunCommandTellraw(player, "Item stored: ", "[Claim]", "/eco deliveries");
-        }
-    }
-
     private static class AuctionMenu extends CompatMenu {
         private final AuctionManager auctions;
         private final ServerPlayer viewer;
+        private final Translator t;
         @Nullable private final String query;
         private SortMode sort;
         private boolean mineOnly;
@@ -221,6 +209,7 @@ public final class AuctionUi {
             super(MenuUiSupport.getMenuType(MenuUiSupport.listMenuRows(resolved.size())), id);
             this.auctions = auctions;
             this.viewer = viewer;
+            this.t = Translations.of(viewer);
             this.page = page;
             this.query = query;
             this.sort = sort;
@@ -246,7 +235,8 @@ public final class AuctionUi {
             var server = viewer.level().getServer();
             list.removeIf(l -> MenuUiSupport.resolvePlayerName(server, l.seller) == null);
             if (query != null && !query.isBlank()) {
-                list.removeIf(l -> !MenuUiSupport.matchesSearch(l.item, query));
+                ItemSearch search = ItemSearch.of(query, viewer);
+                list.removeIf(l -> !search.matches(l.item));
             }
             if (mineOnly) {
                 list.removeIf(l -> !viewer.getUUID().equals(l.seller));
@@ -301,51 +291,51 @@ public final class AuctionUi {
 
                 long tax = MoneyMath.tax(l.price);
                 List<Component> lore = new ArrayList<>();
-                lore.add(createPriceLore(l.price, tax));
-                lore.add(MenuUiSupport.labeledValue("Seller", mine ? "you" : sellerName, MenuUiSupport.LABEL_PRIMARY_COLOR));
-                lore.add(MenuUiSupport.hint(ExpirationUtil.expiresInLabel(l.expiresAt)));
-                lore.add(MenuUiSupport.labeledValue("Click", mine ? "Remove listing" : "Buy it", MenuUiSupport.LABEL_SECONDARY_COLOR));
+                lore.add(createPriceLore(t, l.price, tax));
+                lore.add(MenuUiSupport.labeledValue(t, t.tr("economycraft.auction.label.seller"), mine ? t.tr("economycraft.common.you") : Component.literal(sellerName), MenuUiSupport.LABEL_PRIMARY_COLOR));
+                lore.add(MenuUiSupport.hint(ExpirationUtil.expiresIn(t, l.expiresAt)));
+                lore.add(MenuUiSupport.labeledValue(t, t.tr("economycraft.common.click"), mine ? t.tr("economycraft.auction.action.remove") : t.tr("economycraft.auction.action.buy"), MenuUiSupport.LABEL_SECONDARY_COLOR));
                 if (MenuUiSupport.hasContainerContents(l.item)) {
-                    lore.add(MenuUiSupport.labeledValue("Ctrl+Q", "Preview contents", MenuUiSupport.LABEL_SECONDARY_COLOR));
+                    lore.add(MenuUiSupport.labeledValue(t, t.tr("economycraft.common.ctrl_q"), t.tr("economycraft.common.preview_contents"), MenuUiSupport.LABEL_SECONDARY_COLOR));
                 }
                 display.set(DataComponents.LORE, new ItemLore(lore));
                 container.setItem(i, display);
             }
 
             if (listings.isEmpty()) {
-                container.setItem(Math.min(4, itemsPerPage - 1), MenuUiSupport.button(Items.BOOK, "Nothing for sale",
-                        ChatFormatting.YELLOW, MenuUiSupport.hint("Be the first: click \"Sell an item\" below")));
+                container.setItem(Math.min(4, itemsPerPage - 1), MenuUiSupport.button(Items.BOOK, t.tr("economycraft.auction.empty.name"),
+                        ChatFormatting.YELLOW, MenuUiSupport.hint(t.tr("economycraft.auction.empty.desc"))));
             }
 
-            if (page > 0) container.setItem(navRowStart + 3, MenuUiSupport.prevPageButton());
-            if (start + itemsPerPage < listings.size()) container.setItem(navRowStart + 5, MenuUiSupport.nextPageButton());
+            if (page > 0) container.setItem(navRowStart + 3, MenuUiSupport.prevPageButton(t));
+            if (start + itemsPerPage < listings.size()) container.setItem(navRowStart + 5, MenuUiSupport.nextPageButton(t));
 
             container.setItem(navRowStart, MenuUiSupport.createBalanceItem(viewer));
 
-            container.setItem(navRowStart + 1, MenuUiSupport.button(Items.HOPPER, "Sort",
+            container.setItem(navRowStart + 1, MenuUiSupport.button(Items.HOPPER, t.tr("economycraft.common.sort"),
                     MenuUiSupport.LABEL_PRIMARY_COLOR,
-                    MenuUiSupport.italicHint("Click to cycle"),
-                    MenuUiSupport.toggleOption("Recently Listed", !mineOnly && sort == SortMode.DEFAULT),
-                    MenuUiSupport.toggleOption("Lowest Price", !mineOnly && sort == SortMode.PRICE_ASC),
-                    MenuUiSupport.toggleOption("Highest Price", !mineOnly && sort == SortMode.PRICE_DESC),
-                    MenuUiSupport.toggleOption("Mine Only", mineOnly)));
+                    MenuUiSupport.italicHint(t.tr("economycraft.common.hint.click_to_cycle")),
+                    MenuUiSupport.toggleOption(t.tr("economycraft.common.sort.recently_listed"), !mineOnly && sort == SortMode.DEFAULT),
+                    MenuUiSupport.toggleOption(t.tr("economycraft.common.sort.lowest_price"), !mineOnly && sort == SortMode.PRICE_ASC),
+                    MenuUiSupport.toggleOption(t.tr("economycraft.common.sort.highest_price"), !mineOnly && sort == SortMode.PRICE_DESC),
+                    MenuUiSupport.toggleOption(t.tr("economycraft.common.sort.mine_only"), mineOnly)));
 
-            container.setItem(navRowStart + 2, MenuUiSupport.button(Items.WRITABLE_BOOK, "Sell an item",
-                    ChatFormatting.GREEN, MenuUiSupport.hint("Pick an item, set a price, done.")));
+            container.setItem(navRowStart + 2, MenuUiSupport.button(Items.WRITABLE_BOOK, t.tr("economycraft.auction.list.name"),
+                    ChatFormatting.GREEN, MenuUiSupport.hint(t.tr("economycraft.auction.list.desc"))));
 
-            container.setItem(navRowStart + 4, MenuUiSupport.pageIndicator(page, totalPages));
+            container.setItem(navRowStart + 4, MenuUiSupport.pageIndicator(t, page, totalPages));
 
             if (EconomyPermissions.checkCommand(viewer, Nodes.COMMAND_DELIVERIES)) {
-                container.setItem(navRowStart + 6, MenuUiSupport.button(Items.ENDER_CHEST, "Deliveries",
-                        ChatFormatting.LIGHT_PURPLE, MenuUiSupport.hint("Items waiting to be collected")));
+                container.setItem(navRowStart + 6, MenuUiSupport.button(Items.ENDER_CHEST, t.tr("economycraft.common.deliveries.name"),
+                        ChatFormatting.LIGHT_PURPLE, MenuUiSupport.hint(t.tr("economycraft.common.deliveries.desc"))));
             }
 
-            container.setItem(navRowStart + 7, MenuUiSupport.button(Items.NETHER_STAR, "Main menu", ChatFormatting.YELLOW));
+            container.setItem(navRowStart + 7, MenuUiSupport.button(Items.NETHER_STAR, t.tr("economycraft.common.button.main_menu"), ChatFormatting.YELLOW));
 
             boolean searching = query != null && !query.isBlank();
             container.setItem(navRowStart + 8, searching
-                    ? MenuUiSupport.clearSearchButton(query)
-                    : MenuUiSupport.searchButton());
+                    ? MenuUiSupport.clearSearchButton(t, query)
+                    : MenuUiSupport.searchButton(t));
 
             MenuUiSupport.fillFooter(container);
         }
@@ -371,7 +361,7 @@ public final class AuctionUi {
                         openRemove(viewer, auctions, listing, query, sort, mineOnly);
                     } else if (!canAfford(viewer, listing.price)) {
                         EconomySounds.failure(viewer);
-                        viewer.sendSystemMessage(Component.literal("Not enough balance").withStyle(ChatFormatting.RED));
+                        viewer.sendSystemMessage(t.tr("economycraft.auction.error.not_enough_balance").withStyle(ChatFormatting.RED));
                     } else {
                         EconomySounds.click(viewer);
                         openConfirm(viewer, auctions, listing, query, sort, mineOnly);
@@ -390,21 +380,21 @@ public final class AuctionUi {
             }
             if (slot == navRowStart + 2) {
                 EconomySounds.click(viewer);
-                viewer.closeContainer();
+                MenuUiSupport.close(viewer);
                 startListing(viewer, auctions);
                 return true;
             }
             if (slot == navRowStart + 6) {
                 if (EconomyPermissions.checkCommand(viewer, Nodes.COMMAND_DELIVERIES)) {
                     EconomySounds.click(viewer);
-                    viewer.closeContainer();
+                    MenuUiSupport.close(viewer);
                     OrdersUi.openClaims(viewer, EconomyCraft.getManager(viewer.level().getServer()));
                 }
                 return true;
             }
             if (slot == navRowStart + 7) {
                 EconomySounds.click(viewer);
-                viewer.closeContainer();
+                MenuUiSupport.close(viewer);
                 HubUi.open(viewer);
                 return true;
             }
@@ -413,7 +403,7 @@ public final class AuctionUi {
                 if (query != null && !query.isBlank()) {
                     AuctionUi.open(viewer, auctions, 0, null, sort, mineOnly);
                 } else {
-                    TextInputUi.openSearch(viewer, "Search Auction House", (p, q) -> AuctionUi.open(p, auctions, 0, q, sort, mineOnly));
+                    TextInputUi.openSearch(viewer, t.tr("economycraft.auction.search.title"), (p, q) -> AuctionUi.open(p, auctions, 0, q, sort, mineOnly));
                 }
                 return true;
             }
@@ -433,6 +423,7 @@ public final class AuctionUi {
         @Nullable private final String query;
         private final SortMode sort;
         private final boolean mineOnly;
+        private final Translator t;
         private final SimpleContainer container = new SimpleContainer(9);
 
         ConfirmMenu(int id, Inventory inv, AuctionManager auctions, AuctionListing listing, ServerPlayer viewer,
@@ -440,27 +431,28 @@ public final class AuctionUi {
             super(MenuType.GENERIC_9x1, id);
             this.auctions = auctions;
             this.listing = listing;
+            this.t = Translations.of(viewer);
             this.query = query;
             this.sort = sort;
             this.mineOnly = mineOnly;
 
-            container.setItem(MenuUiSupport.ROW_CONFIRM, MenuUiSupport.confirmButton("Confirm"));
+            container.setItem(MenuUiSupport.ROW_CONFIRM, MenuUiSupport.confirmButton(t.tr("economycraft.common.button.confirm")));
 
             String sellerName = MenuUiSupport.resolvePlayerName(viewer.level().getServer(), listing.seller);
 
             ItemStack item = listing.item.copy();
             long tax = MoneyMath.tax(listing.price);
             List<Component> lore = new ArrayList<>();
-            lore.add(createPriceLore(listing.price, tax));
-            lore.add(MenuUiSupport.labeledValue("Seller", sellerName, MenuUiSupport.LABEL_PRIMARY_COLOR));
-            lore.add(MenuUiSupport.hint(ExpirationUtil.expiresInLabel(listing.expiresAt)));
+            lore.add(createPriceLore(t, listing.price, tax));
+            lore.add(MenuUiSupport.labeledValue(t, t.tr("economycraft.auction.label.seller"), sellerName, MenuUiSupport.LABEL_PRIMARY_COLOR));
+            lore.add(MenuUiSupport.hint(ExpirationUtil.expiresIn(t, listing.expiresAt)));
             if (MenuUiSupport.hasContainerContents(listing.item)) {
-                lore.add(MenuUiSupport.labeledValue("Ctrl+Q", "Preview contents", MenuUiSupport.LABEL_SECONDARY_COLOR));
+                lore.add(MenuUiSupport.labeledValue(t, t.tr("economycraft.common.ctrl_q"), t.tr("economycraft.common.preview_contents"), MenuUiSupport.LABEL_SECONDARY_COLOR));
             }
             item.set(DataComponents.LORE, new ItemLore(lore));
             container.setItem(MenuUiSupport.ROW_SUBJECT, item);
 
-            container.setItem(MenuUiSupport.ROW_CANCEL, MenuUiSupport.cancelButton());
+            container.setItem(MenuUiSupport.ROW_CANCEL, MenuUiSupport.cancelButton(t));
             MenuUiSupport.fillFooter(container);
 
             for (Slot slot : MenuUiSupport.confirmRowSlots(container)) {
@@ -486,8 +478,8 @@ public final class AuctionUi {
                 EconomyManager eco = EconomyCraft.getManager(server);
 
                 if (!EconomyConfig.get().auction.enabled) {
-                    fail(sp, "The auction house is disabled.");
-                    sp.closeContainer();
+                    fail(sp, t.tr("economycraft.auction.error.disabled"));
+                    MenuUiSupport.close(sp);
                     return true;
                 }
                 AuctionTrade.PurchaseResult result = AuctionTrade.purchase(eco, sp, listing.id);
@@ -495,38 +487,36 @@ public final class AuctionUi {
                     case OK -> {
                         EconomySounds.success(sp);
                         if (result.stored()) {
-                            sendStoredMessage(sp);
+                            ChatCompat.sendClaimPrompt(sp, t.tr("economycraft.common.prompt.item_stored"));
                         } else {
                             String sellerName = MenuUiSupport.resolvePlayerName(server, result.seller());
                             sp.sendSystemMessage(
-                                    Component.literal("Purchased " + result.item().getCount() + "x "
-                                                    + result.item().getHoverName().getString() + " from " + sellerName +
-                                                    " for " + EconomyCraft.formatMoneyChat(result.totalPaid()))
+                                    t.tr("economycraft.auction.message.purchased", result.item().getCount(), Translations.itemName(result.item()), sellerName, EconomyCraft.formatMoneyChat(result.totalPaid()))
                                             .withStyle(ChatFormatting.GREEN));
                         }
                     }
-                    case OWN_LISTING -> fail(sp, "You cannot buy your own listing");
-                    case CANT_AFFORD -> fail(sp, "Not enough balance");
-                    case SELLER_CANT_RECEIVE -> fail(sp, "Seller cannot receive this payment");
-                    default -> fail(sp, "Listing no longer available");
+                    case OWN_LISTING -> fail(sp, t.tr("economycraft.auction.error.own_listing"));
+                    case CANT_AFFORD -> fail(sp, t.tr("economycraft.auction.error.not_enough_balance"));
+                    case SELLER_CANT_RECEIVE -> fail(sp, t.tr("economycraft.auction.error.seller_cant_receive"));
+                    default -> fail(sp, t.tr("economycraft.auction.error.unavailable"));
                 }
-                sp.closeContainer();
+                MenuUiSupport.close(sp);
                 AuctionUi.open(sp, auctions, 0, query, sort, mineOnly);
                 return true;
             }
 
             if (slot == MenuUiSupport.ROW_CANCEL) {
                 EconomySounds.click((ServerPlayer) player);
-                ((ServerPlayer) player).closeContainer();
+                MenuUiSupport.close((ServerPlayer) player);
                 AuctionUi.open((ServerPlayer) player, auctions, 0, query, sort, mineOnly);
                 return true;
             }
             return false;
         }
 
-        private static void fail(ServerPlayer player, String message) {
+        private static void fail(ServerPlayer player, Component message) {
             EconomySounds.failure(player);
-            player.sendSystemMessage(Component.literal(message).withStyle(ChatFormatting.RED));
+            player.sendSystemMessage(message.copy().withStyle(ChatFormatting.RED));
         }
     }
 
@@ -534,6 +524,7 @@ public final class AuctionUi {
         private final AuctionManager auctions;
         private final AuctionListing listing;
         private final ServerPlayer viewer;
+        private final Translator t;
         @Nullable private final String query;
         private final SortMode sort;
         private final boolean mineOnly;
@@ -545,22 +536,23 @@ public final class AuctionUi {
             this.auctions = auctions;
             this.listing = listing;
             this.viewer = viewer;
+            this.t = Translations.of(viewer);
             this.query = query;
             this.sort = sort;
             this.mineOnly = mineOnly;
 
-            container.setItem(MenuUiSupport.ROW_CONFIRM, MenuUiSupport.confirmButton("Confirm"));
+            container.setItem(MenuUiSupport.ROW_CONFIRM, MenuUiSupport.confirmButton(t.tr("economycraft.common.button.confirm")));
 
             ItemStack item = listing.item.copy();
             long tax = MoneyMath.tax(listing.price);
             item.set(DataComponents.LORE, new ItemLore(List.of(
-                    createPriceLore(listing.price, tax),
-                    MenuUiSupport.labeledValue("Seller", "you", MenuUiSupport.LABEL_PRIMARY_COLOR),
-                    MenuUiSupport.hint(ExpirationUtil.expiresInLabel(listing.expiresAt)),
-                    MenuUiSupport.line("This will remove the listing", ChatFormatting.RED))));
+                    createPriceLore(t, listing.price, tax),
+                    MenuUiSupport.labeledValue(t, t.tr("economycraft.auction.label.seller"), t.tr("economycraft.common.you"), MenuUiSupport.LABEL_PRIMARY_COLOR),
+                    MenuUiSupport.hint(ExpirationUtil.expiresIn(t, listing.expiresAt)),
+                    MenuUiSupport.line(t.tr("economycraft.auction.remove.warning"), ChatFormatting.RED))));
             container.setItem(MenuUiSupport.ROW_SUBJECT, item);
 
-            container.setItem(MenuUiSupport.ROW_CANCEL, MenuUiSupport.cancelButton());
+            container.setItem(MenuUiSupport.ROW_CANCEL, MenuUiSupport.cancelButton(t));
             MenuUiSupport.fillFooter(container);
 
             for (Slot slot : MenuUiSupport.confirmRowSlots(container)) {
@@ -582,27 +574,27 @@ public final class AuctionUi {
                     case OK -> {
                         EconomySounds.itemPickedUp(viewer);
                         if (result.stored()) {
-                            sendStoredMessage(sp);
+                            ChatCompat.sendClaimPrompt(sp, t.tr("economycraft.common.prompt.item_stored"));
                         } else {
-                            viewer.sendSystemMessage(Component.literal("Listing removed"));
+                            viewer.sendSystemMessage(t.tr("economycraft.auction.message.removed"));
                         }
                     }
                     case NOT_OWNER -> {
                         EconomySounds.failure(viewer);
-                        viewer.sendSystemMessage(Component.literal("You don't own this listing").withStyle(ChatFormatting.RED));
+                        viewer.sendSystemMessage(t.tr("economycraft.auction.error.not_owner").withStyle(ChatFormatting.RED));
                     }
                     default -> {
                         EconomySounds.failure(viewer);
-                        viewer.sendSystemMessage(Component.literal("Listing no longer available"));
+                        viewer.sendSystemMessage(t.tr("economycraft.auction.error.unavailable"));
                     }
                 }
-                sp.closeContainer();
+                MenuUiSupport.close(sp);
                 AuctionUi.open(sp, auctions, 0, query, sort, mineOnly);
                 return true;
             }
             if (slot == MenuUiSupport.ROW_CANCEL) {
                 EconomySounds.click((ServerPlayer) player);
-                ((ServerPlayer) player).closeContainer();
+                MenuUiSupport.close((ServerPlayer) player);
                 AuctionUi.open((ServerPlayer) player, auctions, 0, query, sort, mineOnly);
                 return true;
             }

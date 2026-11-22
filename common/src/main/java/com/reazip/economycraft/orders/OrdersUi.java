@@ -5,6 +5,8 @@ import com.reazip.economycraft.EconomyCraft;
 import com.reazip.economycraft.EconomyManager;
 import com.reazip.economycraft.HubUi;
 import com.reazip.economycraft.SellService;
+import com.reazip.economycraft.api.v1.Translations;
+import com.reazip.economycraft.api.v1.Translator;
 import com.reazip.economycraft.util.ClickKind;
 import com.reazip.economycraft.util.CompatMenu;
 import com.reazip.economycraft.util.ContainerPreviewUi;
@@ -14,6 +16,7 @@ import com.reazip.economycraft.util.EconomySounds;
 import com.reazip.economycraft.util.ExpirationUtil;
 import com.reazip.economycraft.util.IdentityCompat;
 import com.reazip.economycraft.util.ItemPickerUi;
+import com.reazip.economycraft.util.ItemSearch;
 import com.reazip.economycraft.util.MenuUiSupport;
 import com.reazip.economycraft.util.NumberInputUi;
 import com.reazip.economycraft.util.SortMode;
@@ -51,8 +54,9 @@ public final class OrdersUi {
 
     private static void open(ServerPlayer player, EconomyManager eco, int page, @Nullable String query,
                              SortMode sort, boolean mineOnly) {
+        Translator t = Translations.of(player);
         if (!MenuUiSupport.checkOrDeny(player, EconomyPermissions.checkCommand(player, Nodes.COMMAND_ORDERS))) return;
-        MenuUiSupport.openMenu(player, "Orders", (id, inv) ->
+        MenuUiSupport.openMenu(player, t.tr("economycraft.orders.title"), (id, inv) ->
                 new RequestMenu(id, inv, eco.getOrders(), eco, player, page, query, sort, mineOnly));
     }
 
@@ -61,90 +65,90 @@ public final class OrdersUi {
     }
 
     private static void openClaims(ServerPlayer player, EconomyManager eco, int page) {
+        Translator t = Translations.of(player);
         if (!MenuUiSupport.checkOrDeny(player, EconomyPermissions.checkCommand(player, Nodes.COMMAND_DELIVERIES))) return;
-        MenuUiSupport.openMenu(player, "Deliveries", (id, inv) -> new ClaimMenu(id, inv, eco, player.getUUID(), page));
+        MenuUiSupport.openMenu(player, t.tr("economycraft.common.deliveries.name"), (id, inv) -> new ClaimMenu(id, inv, eco, player.getUUID(), page));
     }
 
-    private static Component createRewardLore(String label, long reward, long tax) {
-        StringBuilder value = new StringBuilder(EconomyCraft.formatMoney(reward));
-        if (tax > 0) {
-            value.append(" (-").append(EconomyCraft.formatMoney(tax)).append(" tax)");
-        }
-        return MenuUiSupport.labeledValue(label, value.toString(), MenuUiSupport.LABEL_PRIMARY_COLOR);
+    private static Component createRewardLore(Translator t, Component label, long reward, long tax) {
+        return MenuUiSupport.labeledValue(t, label, MenuUiSupport.moneyWithTax(t, reward, tax, false), MenuUiSupport.LABEL_PRIMARY_COLOR);
     }
 
-    private static Component createRewardLore(long reward, long tax) {
-        return createRewardLore("Reward", reward, tax);
+    private static Component createRewardLore(Translator t, long reward, long tax) {
+        return createRewardLore(t, t.tr("economycraft.orders.label.reward"), reward, tax);
     }
 
-    private static void addRewardLore(List<Component> lore, long reward, long tax, int amount) {
-        lore.add(createRewardLore(reward, tax));
+    private static void addRewardLore(Translator t, List<Component> lore, long reward, long tax, int amount) {
+        lore.add(createRewardLore(t, reward, tax));
         if (amount > 1) {
             long rewardPerItem = OrderManager.rewardPerItem(reward, amount);
             if (rewardPerItem > 0) {
                 long taxPerItem = MoneyMath.tax(rewardPerItem);
-                lore.add(createRewardLore("Reward per item", rewardPerItem, taxPerItem));
+                lore.add(createRewardLore(t, t.tr("economycraft.orders.label.reward_per_item"), rewardPerItem, taxPerItem));
             }
         }
     }
 
     public static void startRequest(ServerPlayer player, EconomyManager eco) {
+        Translator t = Translations.of(player);
         if (eco.getOrders().hasReachedLimit(player.getUUID())) {
             EconomySounds.failure(player);
-            player.sendSystemMessage(Component.literal("You have reached your limit of "
-                            + eco.getOrders().getEffectiveLimit(player.getUUID()) + " active order request(s).")
+            player.sendSystemMessage(t.tr("economycraft.orders.error.limit_reached", eco.getOrders().getEffectiveLimit(player.getUUID()))
                     .withStyle(ChatFormatting.RED));
             open(player, eco);
             return;
         }
-        ItemPickerUi.open(player, "What do you want?", ItemPickerUi.Source.INVENTORY_AND_ALL, null,
+        ItemPickerUi.open(player, t.tr("economycraft.orders.request.pick_title"), ItemPickerUi.Source.INVENTORY_AND_ALL, null,
                 (picker, choice) -> chooseAmount(picker, eco, choice.prototype()),
                 p -> open(p, eco));
     }
 
     private static void chooseAmount(ServerPlayer player, EconomyManager eco, ItemStack prototype) {
+        Translator t = Translations.of(player);
         int max = Inventory.INVENTORY_SIZE * prototype.getMaxStackSize();
-        NumberInputUi.openCount(player, "How many?", prototype, "Amount", prototype.getMaxStackSize(), 1, max,
+        NumberInputUi.openCount(player, t.tr("economycraft.common.how_many"), prototype, t.tr("economycraft.common.amount"), prototype.getMaxStackSize(), 1, max,
                 (p, amount) -> choosePrice(p, eco, prototype, amount.intValue()),
                 p -> startRequest(p, eco));
     }
 
     private static void choosePrice(ServerPlayer player, EconomyManager eco, ItemStack prototype, int amount) {
-        NumberInputUi.openMoney(player, "What will you pay?",
+        Translator t = Translations.of(player);
+        NumberInputUi.openMoney(player, t.tr("economycraft.orders.request.price_title"),
                 prototype.copyWithCount(Math.min(amount, prototype.getMaxStackSize())),
-                "Total reward", 100L * amount, 1, EconomyManager.maxBalance(),
-                "Confirm and post", price -> requestLore(player, eco, amount, price),
+                t.tr("economycraft.orders.request.total_reward"), 100L * amount, 1, EconomyManager.maxBalance(),
+                t.tr("economycraft.orders.request.confirm"), price -> requestLore(player, eco, amount, price),
                 (p, price) -> createRequest(p, eco, prototype, amount, price),
                 p -> chooseAmount(p, eco, prototype));
     }
 
     private static List<Component> requestLore(ServerPlayer player, EconomyManager eco, int amount, long price) {
+        Translator t = Translations.of(player);
         long tax = MoneyMath.tax(price);
         long balance = eco.getBalance(player.getUUID(), true);
 
         List<Component> lore = new ArrayList<>();
-        lore.add(MenuUiSupport.labeledValue("Amount", String.valueOf(amount), MenuUiSupport.LABEL_PRIMARY_COLOR));
-        lore.add(MenuUiSupport.labeledValue("You pay", EconomyCraft.formatMoney(price), MenuUiSupport.LABEL_PRIMARY_COLOR));
-        addRewardLore(lore, price, tax, amount);
-        lore.add(MenuUiSupport.hint("The full amount is reserved when you post."));
+        lore.add(MenuUiSupport.labeledValue(t, t.tr("economycraft.common.amount"), String.valueOf(amount), MenuUiSupport.LABEL_PRIMARY_COLOR));
+        lore.add(MenuUiSupport.labeledValue(t, t.tr("economycraft.orders.request.you_pay"), EconomyCraft.formatMoney(price), MenuUiSupport.LABEL_PRIMARY_COLOR));
+        addRewardLore(t, lore, price, tax, amount);
+        lore.add(MenuUiSupport.hint(t.tr("economycraft.orders.request.reserved_hint")));
         if (balance < price) {
-            lore.add(MenuUiSupport.line("Your balance (" + EconomyCraft.formatMoney(balance) + ") is lower than this.",
+            lore.add(MenuUiSupport.line(t.tr("economycraft.orders.request.balance_lower", EconomyCraft.formatMoney(balance)),
                     ChatFormatting.RED));
         }
         return lore;
     }
 
     private static void createRequest(ServerPlayer player, EconomyManager eco, ItemStack prototype, int amount, long price) {
+        Translator t = Translations.of(player);
         if (!EconomyConfig.get().orders.enabled) {
             EconomySounds.failure(player);
-            player.sendSystemMessage(Component.literal("Orders are disabled.").withStyle(ChatFormatting.RED));
-            player.closeContainer();
+            player.sendSystemMessage(t.tr("economycraft.orders.error.disabled").withStyle(ChatFormatting.RED));
+            MenuUiSupport.close(player);
             return;
         }
         if (eco.getOrders().hasReachedLimit(player.getUUID())) {
             EconomySounds.failure(player);
-            player.sendSystemMessage(Component.literal("You have reached your limit of "
-                            + eco.getOrders().getEffectiveLimit(player.getUUID()) + " active order request(s).")
+            player.sendSystemMessage(t.tr("economycraft.orders.error.limit_reached", eco.getOrders().getEffectiveLimit(player.getUUID()))
                     .withStyle(ChatFormatting.RED));
             open(player, eco);
             return;
@@ -152,7 +156,7 @@ public final class OrdersUi {
         OrderRequest request = OrderFulfillment.createEscrowedRequest(eco, player.getUUID(), prototype.copyWithCount(1), amount, price);
         if (request == null) {
             EconomySounds.failure(player);
-            player.sendSystemMessage(Component.literal("You can't afford to reserve " + EconomyCraft.formatMoneyChat(price))
+            player.sendSystemMessage(t.tr("economycraft.orders.error.cant_afford", EconomyCraft.formatMoneyChat(price))
                     .withStyle(ChatFormatting.RED));
             open(player, eco);
             return;
@@ -160,10 +164,7 @@ public final class OrdersUi {
 
         long tax = MoneyMath.tax(price);
         EconomySounds.success(player);
-        player.sendSystemMessage(Component.literal("Requested " + amount + "x "
-                        + prototype.getHoverName().getString() + " for " + EconomyCraft.formatMoneyChat(price)
-                        + (tax > 0 ? " (fulfiller receives " + EconomyCraft.formatMoneyChat(price - tax) + ")" : ""))
-                .withStyle(ChatFormatting.GREEN));
+        player.sendSystemMessage(OrdersTexts.requested(t, amount, Translations.itemName(prototype), price, tax));
         open(player, eco);
     }
 
@@ -171,6 +172,7 @@ public final class OrdersUi {
         private final OrderManager orders;
         private final EconomyManager eco;
         private final ServerPlayer viewer;
+        private final Translator t;
         @Nullable private final String query;
         private SortMode sort;
         private boolean mineOnly;
@@ -194,6 +196,7 @@ public final class OrdersUi {
             this.orders = orders;
             this.eco = eco;
             this.viewer = viewer;
+            this.t = Translations.of(viewer);
             this.page = page;
             this.query = query;
             this.sort = sort;
@@ -219,7 +222,8 @@ public final class OrdersUi {
             var server = viewer.level().getServer();
             list.removeIf(r -> MenuUiSupport.resolvePlayerName(server, r.requester) == null);
             if (query != null && !query.isBlank()) {
-                list.removeIf(r -> !MenuUiSupport.matchesSearch(r.item, query));
+                ItemSearch search = ItemSearch.of(query, viewer);
+                list.removeIf(r -> !search.matches(r.item));
             }
             if (mineOnly) {
                 list.removeIf(r -> !viewer.getUUID().equals(r.requester));
@@ -276,14 +280,14 @@ public final class OrdersUi {
 
                 long tax = MoneyMath.tax(r.price);
                 List<Component> lore = new ArrayList<>();
-                addRewardLore(lore, r.price, tax, r.amount);
-                lore.add(MenuUiSupport.labeledValue("Amount", String.valueOf(r.amount), MenuUiSupport.LABEL_PRIMARY_COLOR));
-                lore.add(MenuUiSupport.labeledValue("Requester", mine ? "you" : reqName, MenuUiSupport.LABEL_PRIMARY_COLOR));
-                lore.add(MenuUiSupport.hint(ExpirationUtil.expiresInLabel(r.expiresAt)));
-                lore.add(MenuUiSupport.labeledValue("Click", mine ? "Cancel request" : "Fulfill it",
+                addRewardLore(t, lore, r.price, tax, r.amount);
+                lore.add(MenuUiSupport.labeledValue(t, t.tr("economycraft.common.amount"), String.valueOf(r.amount), MenuUiSupport.LABEL_PRIMARY_COLOR));
+                lore.add(MenuUiSupport.labeledValue(t, t.tr("economycraft.orders.label.requester"), mine ? t.tr("economycraft.common.you") : Component.literal(reqName), MenuUiSupport.LABEL_PRIMARY_COLOR));
+                lore.add(MenuUiSupport.hint(ExpirationUtil.expiresIn(t, r.expiresAt)));
+                lore.add(MenuUiSupport.labeledValue(t, t.tr("economycraft.common.click"), mine ? t.tr("economycraft.orders.action.cancel") : t.tr("economycraft.orders.action.fulfill"),
                         MenuUiSupport.LABEL_SECONDARY_COLOR));
                 if (MenuUiSupport.hasContainerContents(r.item)) {
-                    lore.add(MenuUiSupport.labeledValue("Ctrl+Q", "Preview contents", MenuUiSupport.LABEL_SECONDARY_COLOR));
+                    lore.add(MenuUiSupport.labeledValue(t, t.tr("economycraft.common.ctrl_q"), t.tr("economycraft.common.preview_contents"), MenuUiSupport.LABEL_SECONDARY_COLOR));
                 }
                 display.set(DataComponents.LORE, new ItemLore(lore));
                 display.setCount(1);
@@ -291,40 +295,40 @@ public final class OrdersUi {
             }
 
             if (requests.isEmpty()) {
-                container.setItem(Math.min(4, itemsPerPage - 1), MenuUiSupport.button(Items.BOOK, "No open requests",
-                        ChatFormatting.YELLOW, MenuUiSupport.hint("Click \"New request\" below to post one")));
+                container.setItem(Math.min(4, itemsPerPage - 1), MenuUiSupport.button(Items.BOOK, t.tr("economycraft.orders.empty.name"),
+                        ChatFormatting.YELLOW, MenuUiSupport.hint(t.tr("economycraft.orders.empty.desc"))));
             }
 
-            if (page > 0) container.setItem(navRowStart + 3, MenuUiSupport.prevPageButton());
-            if (start + itemsPerPage < requests.size()) container.setItem(navRowStart + 5, MenuUiSupport.nextPageButton());
+            if (page > 0) container.setItem(navRowStart + 3, MenuUiSupport.prevPageButton(t));
+            if (start + itemsPerPage < requests.size()) container.setItem(navRowStart + 5, MenuUiSupport.nextPageButton(t));
 
             container.setItem(navRowStart, MenuUiSupport.createBalanceItem(eco, viewer.getUUID(), viewer,
                     IdentityCompat.of(viewer).name()));
 
-            container.setItem(navRowStart + 1, MenuUiSupport.button(Items.HOPPER, "Sort",
+            container.setItem(navRowStart + 1, MenuUiSupport.button(Items.HOPPER, t.tr("economycraft.common.sort"),
                     MenuUiSupport.LABEL_PRIMARY_COLOR,
-                    MenuUiSupport.italicHint("Click to cycle"),
-                    MenuUiSupport.toggleOption("Recently Listed", !mineOnly && sort == SortMode.DEFAULT),
-                    MenuUiSupport.toggleOption("Lowest Reward", !mineOnly && sort == SortMode.PRICE_ASC),
-                    MenuUiSupport.toggleOption("Highest Reward", !mineOnly && sort == SortMode.PRICE_DESC),
-                    MenuUiSupport.toggleOption("Mine Only", mineOnly)));
+                    MenuUiSupport.italicHint(t.tr("economycraft.common.hint.click_to_cycle")),
+                    MenuUiSupport.toggleOption(t.tr("economycraft.common.sort.recently_listed"), !mineOnly && sort == SortMode.DEFAULT),
+                    MenuUiSupport.toggleOption(t.tr("economycraft.orders.sort.lowest_reward"), !mineOnly && sort == SortMode.PRICE_ASC),
+                    MenuUiSupport.toggleOption(t.tr("economycraft.orders.sort.highest_reward"), !mineOnly && sort == SortMode.PRICE_DESC),
+                    MenuUiSupport.toggleOption(t.tr("economycraft.common.sort.mine_only"), mineOnly)));
 
-            container.setItem(navRowStart + 2, MenuUiSupport.button(Items.WRITABLE_BOOK, "New request",
-                    ChatFormatting.GREEN, MenuUiSupport.hint("Pick any item and name your price.")));
+            container.setItem(navRowStart + 2, MenuUiSupport.button(Items.WRITABLE_BOOK, t.tr("economycraft.orders.request.name"),
+                    ChatFormatting.GREEN, MenuUiSupport.hint(t.tr("economycraft.orders.request.desc"))));
 
-            container.setItem(navRowStart + 4, MenuUiSupport.pageIndicator(page, totalPages));
+            container.setItem(navRowStart + 4, MenuUiSupport.pageIndicator(t, page, totalPages));
 
             if (EconomyPermissions.checkCommand(viewer, Nodes.COMMAND_DELIVERIES)) {
-                container.setItem(navRowStart + 6, MenuUiSupport.button(Items.ENDER_CHEST, "Deliveries",
-                        ChatFormatting.LIGHT_PURPLE, MenuUiSupport.hint("Items waiting to be collected")));
+                container.setItem(navRowStart + 6, MenuUiSupport.button(Items.ENDER_CHEST, t.tr("economycraft.common.deliveries.name"),
+                        ChatFormatting.LIGHT_PURPLE, MenuUiSupport.hint(t.tr("economycraft.common.deliveries.desc"))));
             }
 
-            container.setItem(navRowStart + 7, MenuUiSupport.button(Items.NETHER_STAR, "Main menu", ChatFormatting.YELLOW));
+            container.setItem(navRowStart + 7, MenuUiSupport.button(Items.NETHER_STAR, t.tr("economycraft.common.button.main_menu"), ChatFormatting.YELLOW));
 
             boolean searching = query != null && !query.isBlank();
             container.setItem(navRowStart + 8, searching
-                    ? MenuUiSupport.clearSearchButton(query)
-                    : MenuUiSupport.searchButton());
+                    ? MenuUiSupport.clearSearchButton(t, query)
+                    : MenuUiSupport.searchButton(t));
 
             MenuUiSupport.fillFooter(container);
         }
@@ -351,11 +355,10 @@ public final class OrdersUi {
                         openRemove(viewer, req);
                     } else if (held <= 0) {
                         EconomySounds.failure(viewer);
-                        viewer.sendSystemMessage(Component.literal("You have no " + req.item.getHoverName().getString() +
-                                " to fulfill this.").withStyle(ChatFormatting.RED));
+                        viewer.sendSystemMessage(t.tr("economycraft.orders.error.no_items", Translations.itemName(req.item)).withStyle(ChatFormatting.RED));
                     } else if (OrderManager.requiresCompleteFulfillment(req) && held < req.amount) {
                         EconomySounds.failure(viewer);
-                        viewer.sendSystemMessage(Component.literal("This request must be fulfilled all at once.")
+                        viewer.sendSystemMessage(t.tr("economycraft.orders.error.all_at_once")
                                 .withStyle(ChatFormatting.RED));
                     } else {
                         EconomySounds.click(viewer);
@@ -375,21 +378,21 @@ public final class OrdersUi {
             }
             if (slot == navRowStart + 2) {
                 EconomySounds.click(viewer);
-                viewer.closeContainer();
+                MenuUiSupport.close(viewer);
                 startRequest(viewer, eco);
                 return true;
             }
             if (slot == navRowStart + 6) {
                 if (EconomyPermissions.checkCommand(viewer, Nodes.COMMAND_DELIVERIES)) {
                     EconomySounds.click(viewer);
-                    viewer.closeContainer();
+                    MenuUiSupport.close(viewer);
                     openClaims(viewer, eco);
                 }
                 return true;
             }
             if (slot == navRowStart + 7) {
                 EconomySounds.click(viewer);
-                viewer.closeContainer();
+                MenuUiSupport.close(viewer);
                 HubUi.open(viewer);
                 return true;
             }
@@ -398,7 +401,7 @@ public final class OrdersUi {
                 if (query != null && !query.isBlank()) {
                     OrdersUi.open(viewer, eco, 0, null, sort, mineOnly);
                 } else {
-                    TextInputUi.openSearch(viewer, "Search Orders", (p, q) -> OrdersUi.open(p, eco, 0, q, sort, mineOnly));
+                    TextInputUi.openSearch(viewer, t.tr("economycraft.orders.search.title"), (p, q) -> OrdersUi.open(p, eco, 0, q, sort, mineOnly));
                 }
                 return true;
             }
@@ -406,11 +409,11 @@ public final class OrdersUi {
         }
 
         private void openConfirm(ServerPlayer player, OrderRequest req) {
-            MenuUiSupport.openMenu(player, "Confirm", (id, inv) -> new ConfirmMenu(id, inv, req, RequestMenu.this));
+            MenuUiSupport.openMenu(player, t.tr("economycraft.common.button.confirm"), (id, inv) -> new ConfirmMenu(id, inv, req, RequestMenu.this));
         }
 
         private void openRemove(ServerPlayer player, OrderRequest req) {
-            MenuUiSupport.openMenu(player, "Remove", (id, inv) -> new RemoveMenu(id, inv, req, RequestMenu.this));
+            MenuUiSupport.openMenu(player, t.tr("economycraft.orders.remove.title"), (id, inv) -> new RemoveMenu(id, inv, req, RequestMenu.this));
         }
 
         @Override
@@ -423,20 +426,22 @@ public final class OrdersUi {
     private static class ConfirmMenu extends CompatMenu {
         private final OrderRequest request;
         private final RequestMenu parent;
+        private final Translator t;
         private final SimpleContainer container = new SimpleContainer(9);
 
         ConfirmMenu(int id, Inventory inv, OrderRequest req, RequestMenu parent) {
             super(MenuType.GENERIC_9x1, id);
             this.request = req;
             this.parent = parent;
+            this.t = parent.t;
 
             int give = Math.min(SellService.countHeld(parent.viewer, req.item), req.amount);
             boolean complete = give >= req.amount;
             long payout = OrderFulfillment.payoutFor(req, give);
 
-            container.setItem(MenuUiSupport.ROW_CONFIRM, MenuUiSupport.confirmButton(complete ? "Fulfill completely" : "Fulfill partially",
-                    MenuUiSupport.labeledValue("Give", give + " of " + req.amount, MenuUiSupport.LABEL_PRIMARY_COLOR),
-                    MenuUiSupport.labeledValue("Earn", EconomyCraft.formatMoney(payout), MenuUiSupport.LABEL_PRIMARY_COLOR)));
+            container.setItem(MenuUiSupport.ROW_CONFIRM, MenuUiSupport.confirmButton(complete ? t.tr("economycraft.orders.fulfill.complete") : t.tr("economycraft.orders.fulfill.partial"),
+                    MenuUiSupport.labeledValue(t, t.tr("economycraft.orders.fulfill.give"), t.tr("economycraft.orders.fulfill.give_value", give, req.amount), MenuUiSupport.LABEL_PRIMARY_COLOR),
+                    MenuUiSupport.labeledValue(t, t.tr("economycraft.orders.fulfill.earn"), EconomyCraft.formatMoney(payout), MenuUiSupport.LABEL_PRIMARY_COLOR)));
 
             ItemStack item = req.item.copy();
             var server = parent.viewer.level().getServer();
@@ -444,17 +449,17 @@ public final class OrdersUi {
             long tax = MoneyMath.tax(req.price);
             item.setCount(1);
             List<Component> itemLore = new ArrayList<>();
-            addRewardLore(itemLore, req.price, tax, req.amount);
-            itemLore.add(MenuUiSupport.labeledValue("Amount", String.valueOf(req.amount), MenuUiSupport.LABEL_PRIMARY_COLOR));
-            itemLore.add(MenuUiSupport.labeledValue("Requester", requesterName, MenuUiSupport.LABEL_PRIMARY_COLOR));
-            itemLore.add(MenuUiSupport.hint(ExpirationUtil.expiresInLabel(req.expiresAt)));
+            addRewardLore(t, itemLore, req.price, tax, req.amount);
+            itemLore.add(MenuUiSupport.labeledValue(t, t.tr("economycraft.common.amount"), String.valueOf(req.amount), MenuUiSupport.LABEL_PRIMARY_COLOR));
+            itemLore.add(MenuUiSupport.labeledValue(t, t.tr("economycraft.orders.label.requester"), requesterName, MenuUiSupport.LABEL_PRIMARY_COLOR));
+            itemLore.add(MenuUiSupport.hint(ExpirationUtil.expiresIn(t, req.expiresAt)));
             if (MenuUiSupport.hasContainerContents(req.item)) {
-                itemLore.add(MenuUiSupport.labeledValue("Ctrl+Q", "Preview contents", MenuUiSupport.LABEL_SECONDARY_COLOR));
+                itemLore.add(MenuUiSupport.labeledValue(t, t.tr("economycraft.common.ctrl_q"), t.tr("economycraft.common.preview_contents"), MenuUiSupport.LABEL_SECONDARY_COLOR));
             }
             item.set(DataComponents.LORE, new ItemLore(itemLore));
             container.setItem(MenuUiSupport.ROW_SUBJECT, item);
 
-            container.setItem(MenuUiSupport.ROW_CANCEL, MenuUiSupport.cancelButton());
+            container.setItem(MenuUiSupport.ROW_CANCEL, MenuUiSupport.cancelButton(t));
             MenuUiSupport.fillFooter(container);
 
             for (Slot slot : MenuUiSupport.confirmRowSlots(container)) {
@@ -479,83 +484,81 @@ public final class OrdersUi {
                 var server = serverPlayer.level().getServer();
 
                 if (!EconomyConfig.get().orders.enabled) {
-                    fail(serverPlayer, "Orders are disabled.");
-                    serverPlayer.closeContainer();
+                    fail(serverPlayer, t.tr("economycraft.orders.error.disabled"));
+                    MenuUiSupport.close(serverPlayer);
                     return true;
                 }
                 OrderRequest current = parent.orders.getRequest(request.id);
                 int give = current == null ? 0 : Math.min(SellService.countHeld(serverPlayer, current.item), current.amount);
                 if (current == null) {
                     EconomySounds.failure(serverPlayer);
-                    serverPlayer.sendSystemMessage(Component.literal("Request no longer available").withStyle(ChatFormatting.RED));
+                    serverPlayer.sendSystemMessage(t.tr("economycraft.orders.error.unavailable").withStyle(ChatFormatting.RED));
                 } else if (give <= 0) {
                     EconomySounds.failure(serverPlayer);
-                    serverPlayer.sendSystemMessage(Component.literal("You have none to give").withStyle(ChatFormatting.RED));
+                    serverPlayer.sendSystemMessage(t.tr("economycraft.orders.error.none_to_give").withStyle(ChatFormatting.RED));
                 } else {
                     OrderFulfillment.Result result = OrderFulfillment.fulfill(parent.eco, serverPlayer, current.id, give);
                     switch (result.status()) {
                         case OK -> {
                             EconomySounds.success(serverPlayer);
                             String requesterName = MenuUiSupport.resolvePlayerName(server, result.requester());
-                            String extra = result.remaining() > 0 ? " (" + result.remaining() + " still wanted)" : "";
-                            serverPlayer.sendSystemMessage(
-                                    Component.literal("Fulfilled " + result.given() + "x " +
-                                                    result.item().getHoverName().getString() + " (" + requesterName + ") and earned " +
-                                                    EconomyCraft.formatMoneyChat(result.payout()) + extra)
-                                            .withStyle(ChatFormatting.GREEN));
+                            serverPlayer.sendSystemMessage(OrdersTexts.fulfilled(t, result.given(),
+                                    Translations.itemName(result.item()), requesterName, result.payout(), result.remaining()));
                         }
-                        case REQUESTER_CANT_PAY -> fail(serverPlayer, "Requester can't pay");
-                        case FULFILLER_CANT_RECEIVE -> fail(serverPlayer, "Your balance is too high to receive this payout");
-                        case OWN_ORDER -> fail(serverPlayer, "You cannot fulfill your own request");
-                        case FULL_AMOUNT_REQUIRED -> fail(serverPlayer, "This request must be fulfilled all at once.");
-                        default -> fail(serverPlayer, "Request no longer available");
+                        case REQUESTER_CANT_PAY -> fail(serverPlayer, t.tr("economycraft.orders.error.requester_cant_pay"));
+                        case FULFILLER_CANT_RECEIVE -> fail(serverPlayer, t.tr("economycraft.orders.error.balance_too_high"));
+                        case OWN_ORDER -> fail(serverPlayer, t.tr("economycraft.orders.error.own_request"));
+                        case FULL_AMOUNT_REQUIRED -> fail(serverPlayer, t.tr("economycraft.orders.error.all_at_once"));
+                        default -> fail(serverPlayer, t.tr("economycraft.orders.error.unavailable"));
                     }
                 }
 
                 parent.updatePage();
-                serverPlayer.closeContainer();
+                MenuUiSupport.close(serverPlayer);
                 OrdersUi.open(serverPlayer, parent.eco, 0, parent.query, parent.sort, parent.mineOnly);
                 return true;
             }
 
             if (slot == MenuUiSupport.ROW_CANCEL) {
                 EconomySounds.click((ServerPlayer) player);
-                ((ServerPlayer) player).closeContainer();
+                MenuUiSupport.close((ServerPlayer) player);
                 OrdersUi.open((ServerPlayer) player, parent.eco, 0, parent.query, parent.sort, parent.mineOnly);
                 return true;
             }
             return false;
         }
 
-        private static void fail(ServerPlayer player, String message) {
+        private static void fail(ServerPlayer player, Component message) {
             EconomySounds.failure(player);
-            player.sendSystemMessage(Component.literal(message).withStyle(ChatFormatting.RED));
+            player.sendSystemMessage(message.copy().withStyle(ChatFormatting.RED));
         }
     }
 
     private static class RemoveMenu extends CompatMenu {
         private final OrderRequest request;
         private final RequestMenu parent;
+        private final Translator t;
         private final SimpleContainer container = new SimpleContainer(9);
 
         RemoveMenu(int id, Inventory inv, OrderRequest req, RequestMenu parent) {
             super(MenuType.GENERIC_9x1, id);
             this.request = req;
             this.parent = parent;
+            this.t = parent.t;
 
-            container.setItem(MenuUiSupport.ROW_CONFIRM, MenuUiSupport.confirmButton("Confirm"));
+            container.setItem(MenuUiSupport.ROW_CONFIRM, MenuUiSupport.confirmButton(t.tr("economycraft.common.button.confirm")));
 
             ItemStack item = req.item.copy();
             long tax = MoneyMath.tax(req.price);
             List<Component> itemLore = new ArrayList<>();
-            addRewardLore(itemLore, req.price, tax, req.amount);
-            itemLore.add(MenuUiSupport.labeledValue("Amount", String.valueOf(req.amount), MenuUiSupport.LABEL_PRIMARY_COLOR));
-            itemLore.add(MenuUiSupport.hint(ExpirationUtil.expiresInLabel(req.expiresAt)));
-            itemLore.add(MenuUiSupport.line("This will remove the request", ChatFormatting.RED));
+            addRewardLore(t, itemLore, req.price, tax, req.amount);
+            itemLore.add(MenuUiSupport.labeledValue(t, t.tr("economycraft.common.amount"), String.valueOf(req.amount), MenuUiSupport.LABEL_PRIMARY_COLOR));
+            itemLore.add(MenuUiSupport.hint(ExpirationUtil.expiresIn(t, req.expiresAt)));
+            itemLore.add(MenuUiSupport.line(t.tr("economycraft.orders.remove.warning"), ChatFormatting.RED));
             item.set(DataComponents.LORE, new ItemLore(itemLore));
             container.setItem(MenuUiSupport.ROW_SUBJECT, item);
 
-            container.setItem(MenuUiSupport.ROW_CANCEL, MenuUiSupport.cancelButton());
+            container.setItem(MenuUiSupport.ROW_CANCEL, MenuUiSupport.cancelButton(t));
             MenuUiSupport.fillFooter(container);
 
             for (Slot slot : MenuUiSupport.confirmRowSlots(container)) {
@@ -576,20 +579,20 @@ public final class OrdersUi {
                 switch (status) {
                     case OK -> {
                         EconomySounds.itemPickedUp(serverPlayer);
-                        serverPlayer.sendSystemMessage(Component.literal("Request removed").withStyle(ChatFormatting.GREEN));
+                        serverPlayer.sendSystemMessage(t.tr("economycraft.orders.message.removed").withStyle(ChatFormatting.GREEN));
                     }
                     default -> {
                         EconomySounds.failure(serverPlayer);
-                        serverPlayer.sendSystemMessage(Component.literal("Request no longer available").withStyle(ChatFormatting.RED));
+                        serverPlayer.sendSystemMessage(t.tr("economycraft.orders.error.unavailable").withStyle(ChatFormatting.RED));
                     }
                 }
-                serverPlayer.closeContainer();
+                MenuUiSupport.close(serverPlayer);
                 OrdersUi.open(serverPlayer, parent.eco, 0, parent.query, parent.sort, parent.mineOnly);
                 return true;
             }
             if (slot == MenuUiSupport.ROW_CANCEL) {
                 EconomySounds.click((ServerPlayer) player);
-                ((ServerPlayer) player).closeContainer();
+                MenuUiSupport.close((ServerPlayer) player);
                 OrdersUi.open((ServerPlayer) player, parent.eco, 0, parent.query, parent.sort, parent.mineOnly);
                 return true;
             }
@@ -600,6 +603,7 @@ public final class OrdersUi {
     private static class ClaimMenu extends CompatMenu {
         private final EconomyManager eco;
         private final UUID owner;
+        private final Translator t;
         private final SimpleContainer container = new SimpleContainer(54);
         private final List<ItemStack> items = new ArrayList<>();
         private int page;
@@ -609,6 +613,7 @@ public final class OrdersUi {
             super(MenuType.GENERIC_9x6, id);
             this.eco = eco;
             this.owner = owner;
+            this.t = Translations.of((ServerPlayer) inv.player);
             this.page = page;
             updatePage();
             for (int i = 0; i < 54; i++) {
@@ -640,19 +645,19 @@ public final class OrdersUi {
             }
 
             if (items.isEmpty()) {
-                container.setItem(22, MenuUiSupport.button(Items.BOOK, "Nothing waiting", ChatFormatting.YELLOW,
-                        MenuUiSupport.hint("Items you buy while your inventory"),
-                        MenuUiSupport.hint("is full end up here.")));
+                container.setItem(22, MenuUiSupport.button(Items.BOOK, t.tr("economycraft.orders.claims.empty.name"), ChatFormatting.YELLOW,
+                        MenuUiSupport.hint(t.tr("economycraft.orders.claims.empty.desc1")),
+                        MenuUiSupport.hint(t.tr("economycraft.orders.claims.empty.desc2"))));
             }
 
-            if (page > 0) container.setItem(navRowStart + 3, MenuUiSupport.prevPageButton());
-            if (start + 45 < items.size()) container.setItem(navRowStart + 5, MenuUiSupport.nextPageButton());
+            if (page > 0) container.setItem(navRowStart + 3, MenuUiSupport.prevPageButton(t));
+            if (start + 45 < items.size()) container.setItem(navRowStart + 5, MenuUiSupport.nextPageButton(t));
 
             ServerPlayer viewer = getViewer();
             String name = MenuUiSupport.resolvePlayerName(eco.getServer(), owner);
-            container.setItem(navRowStart, MenuUiSupport.createBalanceItem(eco, owner, viewer, name));
-            container.setItem(navRowStart + 4, MenuUiSupport.pageIndicator(page, totalPages));
-            container.setItem(navRowStart + 8, MenuUiSupport.button(Items.NETHER_STAR, "Main menu", ChatFormatting.YELLOW));
+            container.setItem(navRowStart, MenuUiSupport.createBalanceItem(t, eco, owner, viewer, name));
+            container.setItem(navRowStart + 4, MenuUiSupport.pageIndicator(t, page, totalPages));
+            container.setItem(navRowStart + 8, MenuUiSupport.button(Items.NETHER_STAR, t.tr("economycraft.common.button.main_menu"), ChatFormatting.YELLOW));
 
             MenuUiSupport.fillFooter(container);
         }
@@ -707,7 +712,7 @@ public final class OrdersUi {
                 if (slot == navRowStart + 5 && (page + 1) * 45 < items.size()) { EconomySounds.page((ServerPlayer) player); page++; updatePage(); return true; }
                 if (slot == navRowStart + 8) {
                     EconomySounds.click((ServerPlayer) player);
-                    ((ServerPlayer) player).closeContainer();
+                    MenuUiSupport.close((ServerPlayer) player);
                     HubUi.open((ServerPlayer) player);
                     return true;
                 }

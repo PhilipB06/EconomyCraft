@@ -8,6 +8,8 @@ import com.reazip.economycraft.HubUi;
 import com.reazip.economycraft.PriceRegistry;
 import com.reazip.economycraft.SellService;
 import com.reazip.economycraft.admin.AdminShopUi;
+import com.reazip.economycraft.api.v1.Translations;
+import com.reazip.economycraft.api.v1.Translator;
 import com.reazip.economycraft.util.ChatCompat;
 import com.reazip.economycraft.util.ClickKind;
 import com.reazip.economycraft.util.CompatMenu;
@@ -15,13 +17,13 @@ import com.reazip.economycraft.util.ContainerPreviewUi;
 import com.reazip.economycraft.util.EconomyPermissions;
 import com.reazip.economycraft.util.EconomyPermissions.Nodes;
 import com.reazip.economycraft.util.EconomySounds;
+import com.reazip.economycraft.util.ItemSearch;
 import com.reazip.economycraft.util.MenuUiSupport;
 import com.reazip.economycraft.util.SortMode;
 import com.reazip.economycraft.util.TextInputUi;
 import com.reazip.economycraft.util.TransactionItems;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.component.DataComponents;
-import net.minecraft.network.chat.ClickEvent;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.SimpleContainer;
@@ -39,9 +41,6 @@ import java.util.Comparator;
 import java.util.List;
 
 public final class ShopUi {
-    private static final Component STORED_MSG = Component.literal("Item stored: ")
-            .withStyle(ChatFormatting.YELLOW);
-
     private ShopUi() {}
 
     public static void open(ServerPlayer player, EconomyManager eco) {
@@ -82,16 +81,16 @@ public final class ShopUi {
 
     private static void openSearchResults(ServerPlayer player, EconomyManager eco, @Nullable String category,
                                           String query, int page, SortMode sort) {
-        MenuUiSupport.openMenu(player, "Search: " + query, (id, inv) ->
+        MenuUiSupport.openMenu(player, Translations.of(player).tr("economycraft.input.text.search", query), (id, inv) ->
                 new ItemMenu(id, inv, eco, category, null, query, page, player, sort));
     }
 
     private static void openRoot(ServerPlayer player, EconomyManager eco) {
-        MenuUiSupport.openMenu(player, "Shop", (id, inv) -> new CategoryMenu(id, inv, eco, player));
+        MenuUiSupport.openMenu(player, Translations.of(player).tr("economycraft.shop.title"), (id, inv) -> new CategoryMenu(id, inv, eco, player));
     }
 
     private static void openSubcategories(ServerPlayer player, EconomyManager eco, String topCategory) {
-        MenuUiSupport.openMenu(player, ShopDisplay.getCategoryName(eco.getPrices(), topCategory, topCategory), (id, inv) ->
+        MenuUiSupport.openMenu(player, Component.literal(ShopDisplay.getCategoryName(eco.getPrices(), topCategory, topCategory)), (id, inv) ->
                 new SubcategoryMenu(id, inv, eco, topCategory, player));
     }
 
@@ -107,7 +106,7 @@ public final class ShopUi {
                                   @Nullable String displayTitle, int page, SortMode sort) {
         String title = ShopDisplay.getCategoryName(eco.getPrices(), category,
                 displayTitle != null ? displayTitle : category);
-        MenuUiSupport.openMenu(player, title, (id, inv) ->
+        MenuUiSupport.openMenu(player, Component.literal(title), (id, inv) ->
                 new ItemMenu(id, inv, eco, category, displayTitle, null, page, player, sort));
     }
 
@@ -115,6 +114,7 @@ public final class ShopUi {
         private final EconomyManager eco;
         private final PriceRegistry prices;
         private final ServerPlayer viewer;
+        private final Translator t;
         private List<String> categories = new ArrayList<>();
         private final SimpleContainer container;
         private final int itemsPerPage = 45;
@@ -126,6 +126,7 @@ public final class ShopUi {
             super(MenuType.GENERIC_9x6, id);
             this.eco = eco;
             this.viewer = viewer;
+            this.t = Translations.of(viewer);
             this.prices = eco.getPrices();
 
             refreshCategories();
@@ -167,29 +168,29 @@ public final class ShopUi {
                 icon.set(DataComponents.CUSTOM_NAME, Component.literal(ShopDisplay.getCategoryName(prices, cat, cat))
                         .withStyle(s -> s.withItalic(false)
                                 .withColor(ShopDisplay.getCategoryColor(prices, cat, cat)).withBold(true)));
-                icon.set(DataComponents.LORE, new ItemLore(List.of(MenuUiSupport.hint("Click to view items"))));
+                icon.set(DataComponents.LORE, new ItemLore(List.of(MenuUiSupport.hint(t.tr("economycraft.shop.category.click_to_view")))));
                 int slot = ShopDisplay.STAR_SLOT_ORDER.get(i);
                 container.setItem(slot, icon);
                 slotToIndex[slot] = idx;
             }
 
-            if (page > 0) container.setItem(navRowStart + 3, MenuUiSupport.prevPageButton());
-            if (start + itemsPerPage < categories.size()) container.setItem(navRowStart + 5, MenuUiSupport.nextPageButton());
+            if (page > 0) container.setItem(navRowStart + 3, MenuUiSupport.prevPageButton(t));
+            if (start + itemsPerPage < categories.size()) container.setItem(navRowStart + 5, MenuUiSupport.nextPageButton(t));
 
             container.setItem(navRowStart, MenuUiSupport.createBalanceItem(viewer));
-            container.setItem(navRowStart + 4, MenuUiSupport.pageIndicator(page, totalPages));
+            container.setItem(navRowStart + 4, MenuUiSupport.pageIndicator(t, page, totalPages));
 
             if (EconomyPermissions.checkAdmin(viewer, Nodes.ADMIN_SHOP)) {
-                container.setItem(navRowStart + 1, MenuUiSupport.button(Items.COMMAND_BLOCK, "Edit shop",
+                container.setItem(navRowStart + 1, MenuUiSupport.button(Items.COMMAND_BLOCK, t.tr("economycraft.shop.edit.name"),
                         ChatFormatting.LIGHT_PURPLE,
-                        MenuUiSupport.hint("Add, edit or remove items"),
-                        MenuUiSupport.hint("Only admins can see this")));
+                        MenuUiSupport.hint(t.tr("economycraft.shop.edit.desc1")),
+                        MenuUiSupport.hint(t.tr("economycraft.shop.edit.desc2"))));
             }
 
-            container.setItem(navRowStart + 7, MenuUiSupport.button(Items.NETHER_STAR, "Main menu",
-                    ChatFormatting.YELLOW, MenuUiSupport.hint("Everything EconomyCraft can do")));
+            container.setItem(navRowStart + 7, MenuUiSupport.button(Items.NETHER_STAR, t.tr("economycraft.common.button.main_menu"),
+                    ChatFormatting.YELLOW, MenuUiSupport.hint(t.tr("economycraft.shop.main_menu.desc"))));
 
-            container.setItem(navRowStart + 8, MenuUiSupport.searchButton());
+            container.setItem(navRowStart + 8, MenuUiSupport.searchButton(t));
 
             MenuUiSupport.fillBackground(container);
         }
@@ -225,7 +226,7 @@ public final class ShopUi {
             }
             if (slot == navRowStart + 8) {
                 EconomySounds.click(viewer);
-                TextInputUi.openSearch(viewer, "Search Shop", (p, q) -> ShopUi.openSearch(p, eco, q));
+                TextInputUi.openSearch(viewer, t.tr("economycraft.shop.search.title"), (p, q) -> ShopUi.openSearch(p, eco, q));
                 return true;
             }
             return false;
@@ -236,6 +237,7 @@ public final class ShopUi {
         private final EconomyManager eco;
         private final PriceRegistry prices;
         private final ServerPlayer viewer;
+        private final Translator t;
         private final String topCategory;
         private List<String> subcategories = new ArrayList<>();
         private final SimpleContainer container;
@@ -248,6 +250,7 @@ public final class ShopUi {
             super(MenuUiSupport.getMenuType(MenuUiSupport.requiredRows(eco.getPrices().buySubcategories(topCategory).size())), id);
             this.eco = eco;
             this.viewer = viewer;
+            this.t = Translations.of(viewer);
             this.topCategory = topCategory;
             this.prices = eco.getPrices();
             refresh();
@@ -294,16 +297,16 @@ public final class ShopUi {
                 icon.set(DataComponents.CUSTOM_NAME, Component.literal(ShopDisplay.getCategoryName(prices, full, sub))
                         .withStyle(s -> s.withItalic(false)
                                 .withColor(ShopDisplay.getCategoryColor(prices, full, full)).withBold(true)));
-                icon.set(DataComponents.LORE, new ItemLore(List.of(MenuUiSupport.hint("Click to view items"))));
+                icon.set(DataComponents.LORE, new ItemLore(List.of(MenuUiSupport.hint(t.tr("economycraft.shop.category.click_to_view")))));
                 container.setItem(i, icon);
             }
 
-            if (page > 0) container.setItem(navRowStart + 3, MenuUiSupport.prevPageButton());
-            if (start + itemsPerPage < subcategories.size()) container.setItem(navRowStart + 5, MenuUiSupport.nextPageButton());
+            if (page > 0) container.setItem(navRowStart + 3, MenuUiSupport.prevPageButton(t));
+            if (start + itemsPerPage < subcategories.size()) container.setItem(navRowStart + 5, MenuUiSupport.nextPageButton(t));
 
-            container.setItem(navRowStart + 8, MenuUiSupport.backButton());
+            container.setItem(navRowStart + 8, MenuUiSupport.backButton(t));
             container.setItem(navRowStart, MenuUiSupport.createBalanceItem(viewer));
-            container.setItem(navRowStart + 4, MenuUiSupport.pageIndicator(page, totalPages));
+            container.setItem(navRowStart + 4, MenuUiSupport.pageIndicator(t, page, totalPages));
 
             MenuUiSupport.fillBackground(container);
         }
@@ -332,6 +335,7 @@ public final class ShopUi {
         private final EconomyManager eco;
         private final PriceRegistry prices;
         private final ServerPlayer viewer;
+        private final Translator t;
         @Nullable private final String category;
         @Nullable private final String displayTitle;
         @Nullable private final String searchQuery;
@@ -346,7 +350,7 @@ public final class ShopUi {
         ItemMenu(int id, Inventory inv, EconomyManager eco, @Nullable String category, @Nullable String displayTitle,
                  @Nullable String searchQuery, int page, ServerPlayer viewer, SortMode sort) {
             this(id, inv, eco, category, displayTitle, searchQuery, page, viewer, sort,
-                    applySort(eco, resolveEntries(eco, category, searchQuery), sort));
+                    applySort(eco, resolveEntries(eco, category, searchQuery, viewer), sort));
         }
 
         private ItemMenu(int id, Inventory inv, EconomyManager eco, @Nullable String category, @Nullable String displayTitle,
@@ -355,6 +359,7 @@ public final class ShopUi {
             super(MenuUiSupport.getMenuType(MenuUiSupport.requiredRows(resolved.size())), id);
             this.eco = eco;
             this.viewer = viewer;
+            this.t = Translations.of(viewer);
             this.category = category;
             this.displayTitle = displayTitle;
             this.searchQuery = searchQuery;
@@ -372,8 +377,10 @@ public final class ShopUi {
         }
 
         private static List<PriceRegistry.PriceEntry> resolveEntries(EconomyManager eco, @Nullable String category,
-                                                                    @Nullable String searchQuery) {
-            return searchQuery != null ? eco.getPrices().search(searchQuery, category) : eco.getPrices().buyableByCategory(category);
+                                                                    @Nullable String searchQuery, ServerPlayer viewer) {
+            return searchQuery != null
+                    ? eco.getPrices().search(ItemSearch.of(searchQuery, viewer), category)
+                    : eco.getPrices().buyableByCategory(category);
         }
 
         private static List<PriceRegistry.PriceEntry> applySort(EconomyManager eco, List<PriceRegistry.PriceEntry> list, SortMode sort) {
@@ -412,9 +419,9 @@ public final class ShopUi {
                 boolean hasContents = MenuUiSupport.hasContainerContents(display);
 
                 List<Component> lore = new ArrayList<>();
-                Component buyLore = MenuUiSupport.labeledValue("Buy", EconomyCraft.formatMoney(unitBuy), MenuUiSupport.LABEL_PRIMARY_COLOR);
+                Component buyLore = MenuUiSupport.labeledValue(t, t.tr("economycraft.shop.label.buy"), EconomyCraft.formatMoney(unitBuy), MenuUiSupport.LABEL_PRIMARY_COLOR);
                 if (canSell) {
-                    Component sellLore = MenuUiSupport.labeledValue("Sell", EconomyCraft.formatMoney(entry.unitSell()), MenuUiSupport.LABEL_PRIMARY_COLOR);
+                    Component sellLore = MenuUiSupport.labeledValue(t, t.tr("economycraft.shop.label.sell"), EconomyCraft.formatMoney(entry.unitSell()), MenuUiSupport.LABEL_PRIMARY_COLOR);
                     lore.add(MenuUiSupport.joinLore(buyLore, sellLore));
                 } else {
                     lore.add(buyLore);
@@ -424,25 +431,25 @@ public final class ShopUi {
                     Long buyStack = ShopDisplay.safeMultiply(unitBuy, stackSize);
                     Long sellStack = ShopDisplay.safeMultiply(entry.unitSell(), stackSize);
                     if (buyStack != null) {
-                        String label = "Stack (" + stackSize + ")";
+                        Component label = t.tr("economycraft.shop.label.stack", stackSize);
                         if (canSell && sellStack != null) {
-                            lore.add(MenuUiSupport.labeledValues(label, MenuUiSupport.LABEL_PRIMARY_COLOR,
+                            lore.add(MenuUiSupport.labeledValues(t, label, MenuUiSupport.LABEL_PRIMARY_COLOR,
                                     EconomyCraft.formatMoney(buyStack), EconomyCraft.formatMoney(sellStack)));
                         } else {
-                            lore.add(MenuUiSupport.labeledValue(label, EconomyCraft.formatMoney(buyStack), MenuUiSupport.LABEL_PRIMARY_COLOR));
+                            lore.add(MenuUiSupport.labeledValue(t, label, EconomyCraft.formatMoney(buyStack), MenuUiSupport.LABEL_PRIMARY_COLOR));
                         }
                     }
                 }
 
-                lore.add(MenuUiSupport.labeledValue("Left click", "Buy 1x", MenuUiSupport.LABEL_SECONDARY_COLOR));
+                lore.add(MenuUiSupport.labeledValue(t, t.tr("economycraft.common.left_click"), t.tr("economycraft.shop.action.buy_one"), MenuUiSupport.LABEL_SECONDARY_COLOR));
                 if (canSell) {
-                    lore.add(MenuUiSupport.labeledValue("Right click", "Sell 1x", MenuUiSupport.LABEL_SECONDARY_COLOR));
+                    lore.add(MenuUiSupport.labeledValue(t, t.tr("economycraft.common.right_click"), t.tr("economycraft.shop.action.sell_one"), MenuUiSupport.LABEL_SECONDARY_COLOR));
                 }
                 if (stackSize > 1) {
-                    lore.add(MenuUiSupport.labeledValue("Shift-click", (canSell ? "Buy/Sell " : "Buy ") + stackSize + "x", MenuUiSupport.LABEL_SECONDARY_COLOR));
+                    lore.add(MenuUiSupport.labeledValue(t, t.tr("economycraft.common.shift_click"), ShopTexts.stackAction(t, canSell, stackSize), MenuUiSupport.LABEL_SECONDARY_COLOR));
                 }
                 if (hasContents) {
-                    lore.add(MenuUiSupport.labeledValue("Ctrl+Q", "Preview contents", MenuUiSupport.LABEL_SECONDARY_COLOR));
+                    lore.add(MenuUiSupport.labeledValue(t, t.tr("economycraft.common.ctrl_q"), t.tr("economycraft.common.preview_contents"), MenuUiSupport.LABEL_SECONDARY_COLOR));
                 }
 
                 display.set(DataComponents.LORE, new ItemLore(lore));
@@ -450,25 +457,25 @@ public final class ShopUi {
                 container.setItem(i, display);
             }
 
-            if (page > 0) container.setItem(navRowStart + 3, MenuUiSupport.prevPageButton());
-            if (start + itemsPerPage < entries.size()) container.setItem(navRowStart + 5, MenuUiSupport.nextPageButton());
+            if (page > 0) container.setItem(navRowStart + 3, MenuUiSupport.prevPageButton(t));
+            if (start + itemsPerPage < entries.size()) container.setItem(navRowStart + 5, MenuUiSupport.nextPageButton(t));
 
-            container.setItem(navRowStart + 8, MenuUiSupport.backButton());
+            container.setItem(navRowStart + 8, MenuUiSupport.backButton(t));
 
             if (!searching()) {
-                container.setItem(navRowStart + 7, MenuUiSupport.searchButton());
+                container.setItem(navRowStart + 7, MenuUiSupport.searchButton(t));
             }
 
             container.setItem(navRowStart, MenuUiSupport.createBalanceItem(viewer));
 
-            container.setItem(navRowStart + 1, MenuUiSupport.button(Items.HOPPER, "Sort",
+            container.setItem(navRowStart + 1, MenuUiSupport.button(Items.HOPPER, t.tr("economycraft.common.sort"),
                     MenuUiSupport.LABEL_PRIMARY_COLOR,
-                    MenuUiSupport.italicHint("Click to cycle"),
-                    MenuUiSupport.toggleOption("Default", sort == SortMode.DEFAULT),
-                    MenuUiSupport.toggleOption("Lowest Price", sort == SortMode.PRICE_ASC),
-                    MenuUiSupport.toggleOption("Highest Price", sort == SortMode.PRICE_DESC)));
+                    MenuUiSupport.italicHint(t.tr("economycraft.common.hint.click_to_cycle")),
+                    MenuUiSupport.toggleOption(t.tr("economycraft.shop.sort.default"), sort == SortMode.DEFAULT),
+                    MenuUiSupport.toggleOption(t.tr("economycraft.common.sort.lowest_price"), sort == SortMode.PRICE_ASC),
+                    MenuUiSupport.toggleOption(t.tr("economycraft.common.sort.highest_price"), sort == SortMode.PRICE_DESC)));
 
-            container.setItem(navRowStart + 4, MenuUiSupport.pageIndicator(page, totalPages));
+            container.setItem(navRowStart + 4, MenuUiSupport.pageIndicator(t, page, totalPages));
 
             MenuUiSupport.fillFooter(container);
         }
@@ -499,7 +506,7 @@ public final class ShopUi {
                     PriceRegistry.PriceEntry entry = prices.findByKey(entries.get(index).key());
                     if (entry == null) {
                         EconomySounds.failure(viewer);
-                        viewer.sendSystemMessage(Component.literal("This item is no longer in the shop.")
+                        viewer.sendSystemMessage(t.tr("economycraft.shop.error.no_longer_in_shop")
                                 .withStyle(ChatFormatting.RED));
                         return true;
                     }
@@ -516,13 +523,13 @@ public final class ShopUi {
             if (slot == navRowStart + 5 && (page + 1) * itemsPerPage < entries.size()) { EconomySounds.page(viewer); page++; updatePage(); return true; }
             if (slot == navRowStart + 7 && !searching()) {
                 EconomySounds.click(viewer);
-                TextInputUi.openSearch(viewer, "Search Shop", (p, q) -> ShopUi.openSearchResults(p, eco, category, q, 0, sort));
+                TextInputUi.openSearch(viewer, t.tr("economycraft.shop.search.title"), (p, q) -> ShopUi.openSearchResults(p, eco, category, q, 0, sort));
                 return true;
             }
             if (slot == navRowStart + 1) {
                 EconomySounds.click(viewer);
                 sort = sort.next();
-                entries = applySort(eco, resolveEntries(eco, category, searchQuery), sort);
+                entries = applySort(eco, resolveEntries(eco, category, searchQuery, viewer), sort);
                 page = 0;
                 updatePage();
                 return true;
@@ -546,12 +553,12 @@ public final class ShopUi {
         private void handlePurchase(PriceRegistry.PriceEntry entry, int amount) {
             if (!EconomyConfig.get().shop.enabled) {
                 EconomySounds.failure(viewer);
-                viewer.sendSystemMessage(Component.literal("Shop is disabled.").withStyle(ChatFormatting.RED));
+                viewer.sendSystemMessage(t.tr("economycraft.shop.error.disabled").withStyle(ChatFormatting.RED));
                 return;
             }
             if (entry.unitBuy() <= 0 || !prices.isCategoryEnabled(entry.category())) {
                 EconomySounds.failure(viewer);
-                viewer.sendSystemMessage(Component.literal("This item cannot be purchased.")
+                viewer.sendSystemMessage(t.tr("economycraft.shop.error.cannot_purchase")
                         .withStyle(ChatFormatting.RED));
                 return;
             }
@@ -559,7 +566,7 @@ public final class ShopUi {
             ItemStack base = ShopDisplay.createDisplayStack(entry, viewer);
             if (base.isEmpty()) {
                 EconomySounds.failure(viewer);
-                viewer.sendSystemMessage(Component.literal("Item unavailable.")
+                viewer.sendSystemMessage(t.tr("economycraft.shop.error.unavailable")
                         .withStyle(ChatFormatting.RED));
                 return;
             }
@@ -568,7 +575,7 @@ public final class ShopUi {
             Long total = ShopDisplay.safeMultiply(unitPrice, amount);
             if (total == null) {
                 EconomySounds.failure(viewer);
-                viewer.sendSystemMessage(Component.literal("Price too large.")
+                viewer.sendSystemMessage(t.tr("economycraft.shop.error.price_too_large")
                         .withStyle(ChatFormatting.RED));
                 return;
             }
@@ -576,7 +583,7 @@ public final class ShopUi {
             long balance = eco.getBalance(viewer.getUUID(), true);
             if (balance < total) {
                 EconomySounds.failure(viewer);
-                viewer.sendSystemMessage(Component.literal("Not enough balance.")
+                viewer.sendSystemMessage(t.tr("economycraft.common.error.not_enough_balance")
                         .withStyle(ChatFormatting.RED));
                 return;
             }
@@ -584,7 +591,7 @@ public final class ShopUi {
             String detail = EconomyCraft.describeItem(amount, base.getHoverName().getString());
             if (!eco.removeMoney(viewer.getUUID(), total, EconomySources.SHOP_PURCHASE, detail, TransactionItems.keyOf(base)).successful()) {
                 EconomySounds.failure(viewer);
-                viewer.sendSystemMessage(Component.literal("Not enough balance.")
+                viewer.sendSystemMessage(t.tr("economycraft.common.error.not_enough_balance")
                         .withStyle(ChatFormatting.RED));
                 return;
             }
@@ -592,13 +599,11 @@ public final class ShopUi {
             boolean stored = giveToPlayer(base, amount);
 
             EconomySounds.success(viewer);
-            viewer.sendSystemMessage(Component.literal(
-                            "Purchased " + amount + "x " + base.getHoverName().getString() +
-                                    " for " + EconomyCraft.formatMoneyChat(total))
+            viewer.sendSystemMessage(t.tr("economycraft.shop.message.purchased", amount, Translations.itemName(base), EconomyCraft.formatMoneyChat(total))
                     .withStyle(ChatFormatting.GREEN));
 
             if (stored) {
-                sendStoredMessage(viewer);
+                ChatCompat.sendClaimPrompt(viewer, t.tr("economycraft.common.prompt.item_stored"));
             }
 
             updatePage();
@@ -607,7 +612,7 @@ public final class ShopUi {
         private void handleSell(PriceRegistry.PriceEntry entry, int amount) {
             if (!EconomyConfig.get().selling.enabled || entry.unitSell() <= 0) {
                 EconomySounds.failure(viewer);
-                viewer.sendSystemMessage(Component.literal("This item cannot be sold.").withStyle(ChatFormatting.RED));
+                viewer.sendSystemMessage(t.tr("economycraft.shop.error.cannot_sell").withStyle(ChatFormatting.RED));
                 return;
             }
 
@@ -615,7 +620,7 @@ public final class ShopUi {
             int have = SellService.countMatching(viewer, prices, entry, excludeEnchanted);
             if (have <= 0) {
                 EconomySounds.failure(viewer);
-                viewer.sendSystemMessage(Component.literal("You have none to sell.").withStyle(ChatFormatting.RED));
+                viewer.sendSystemMessage(t.tr("economycraft.shop.error.none_to_sell").withStyle(ChatFormatting.RED));
                 return;
             }
 
@@ -623,27 +628,28 @@ public final class ShopUi {
             Long total = ShopDisplay.safeMultiply(entry.unitSell(), toSell);
             if (total == null) {
                 EconomySounds.failure(viewer);
-                viewer.sendSystemMessage(Component.literal("Price too large.").withStyle(ChatFormatting.RED));
+                viewer.sendSystemMessage(t.tr("economycraft.shop.error.price_too_large").withStyle(ChatFormatting.RED));
                 return;
             }
 
             long remaining = eco.getDailySellRemaining(viewer.getUUID());
             if (EconomyConfig.get().selling.dailyLimit > 0 && total > remaining) {
                 EconomySounds.failure(viewer);
-                viewer.sendSystemMessage(Component.literal(remaining <= 0
-                        ? "Daily sell limit reached. Try again tomorrow."
-                        : "That exceeds your daily sell limit.").withStyle(ChatFormatting.RED));
+                viewer.sendSystemMessage((remaining <= 0
+                        ? t.tr("economycraft.shop.error.daily_limit_reached")
+                        : t.tr("economycraft.shop.error.exceeds_daily_limit")).withStyle(ChatFormatting.RED));
                 return;
             }
 
             ItemStack disp = ShopDisplay.createDisplayStack(entry, viewer);
             String name = disp.isEmpty() ? entry.id().path() : disp.getHoverName().getString();
+            Component shownName = disp.isEmpty() ? Component.literal(name) : Translations.itemName(disp);
 
             var result = eco.addMoney(viewer.getUUID(), total, EconomySources.SHOP_SALE,
                     EconomyCraft.describeItem(toSell, name), TransactionItems.keyOf(disp));
             if (!result.successful()) {
                 EconomySounds.failure(viewer);
-                viewer.sendSystemMessage(Component.literal("Your balance is too high to receive this sale.")
+                viewer.sendSystemMessage(t.tr("economycraft.shop.error.balance_too_high")
                         .withStyle(ChatFormatting.RED));
                 return;
             }
@@ -654,7 +660,7 @@ public final class ShopUi {
             SellService.removeMatching(viewer, prices, entry, toSell, excludeEnchanted);
 
             EconomySounds.success(viewer);
-            viewer.sendSystemMessage(Component.literal("Sold " + toSell + "x " + name + " for " + EconomyCraft.formatMoneyChat(total))
+            viewer.sendSystemMessage(t.tr("economycraft.shop.message.sold", toSell, shownName, EconomyCraft.formatMoneyChat(total))
                     .withStyle(ChatFormatting.GREEN));
             updatePage();
         }
@@ -672,19 +678,6 @@ public final class ShopUi {
                 remaining -= give;
             }
             return stored;
-        }
-
-        private void sendStoredMessage(ServerPlayer player) {
-            ClickEvent ev = ChatCompat.runCommandEvent("/eco deliveries");
-            if (ev != null) {
-                player.sendSystemMessage(STORED_MSG.copy()
-                        .append(Component.literal("[Claim]")
-                                .withStyle(s -> s.withUnderlined(true)
-                                        .withColor(ChatFormatting.GREEN)
-                                        .withClickEvent(ev))));
-            } else {
-                ChatCompat.sendRunCommandTellraw(player, "Item stored: ", "[Claim]", "/eco deliveries");
-            }
         }
     }
 }

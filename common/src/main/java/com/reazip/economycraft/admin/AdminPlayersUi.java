@@ -15,6 +15,8 @@ import com.reazip.economycraft.util.ItemsCompat;
 import com.reazip.economycraft.util.MenuUiSupport;
 import com.reazip.economycraft.util.NumberInputUi;
 import com.reazip.economycraft.util.PlayerPickerUi;
+import com.reazip.economycraft.api.v1.Translations;
+import com.reazip.economycraft.api.v1.Translator;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.chat.Component;
@@ -44,33 +46,35 @@ public final class AdminPlayersUi {
     private static final int BACK = 18;
 
     public static void open(ServerPlayer player, EconomyManager eco) {
+        Translator t = Translations.of(player);
         if (!MenuUiSupport.checkOrDeny(player, EconomyPermissions.checkAdmin(player, Nodes.ADMIN_PLAYERS))) return;
-        PlayerPickerUi.open(player, "Pick a player", true,
+        PlayerPickerUi.open(player, t.tr("economycraft.admin.players.pick_title"), true,
                 (picker, target) -> openTarget(picker, eco, target),
                 p -> AdminUi.open(p, eco));
     }
 
     private static void openTarget(ServerPlayer player, EconomyManager eco, PlayerPickerUi.Target target) {
-        MenuUiSupport.openMenu(player, target.name(), (id, inv) -> new TargetMenu(id, inv, player, eco, target));
+        MenuUiSupport.openMenu(player, Component.literal(target.name()), (id, inv) -> new TargetMenu(id, inv, player, eco, target));
     }
 
     private static PlayerPickerUi.Target refresh(EconomyManager eco, PlayerPickerUi.Target target) {
         return new PlayerPickerUi.Target(target.id(), target.name(), eco.getBalance(target.id(), true));
     }
 
-    private static String limitLabel(Integer override, int serverDefault) {
+    private static Component limitLabel(Translator t, Integer override, int serverDefault) {
         if (override == null) {
-            return "Server default (" + describeLimit(serverDefault) + ")";
+            return t.tr("economycraft.admin.players.limit.server_default", describeLimit(t, serverDefault));
         }
-        return describeLimit(override) + " (override)";
+        return t.tr("economycraft.admin.players.limit.override", describeLimit(t, override));
     }
 
-    private static String describeLimit(long limit) {
-        return limit <= 0 ? "Unlimited" : String.valueOf(limit);
+    private static String describeLimit(Translator t, long limit) {
+        return limit <= 0 ? t.string("economycraft.common.unlimited") : String.valueOf(limit);
     }
 
     private static class TargetMenu extends CompatMenu {
         private final ServerPlayer viewer;
+        private final Translator t;
         private final EconomyManager eco;
         private final PlayerPickerUi.Target target;
         private final SimpleContainer container = new SimpleContainer(27);
@@ -78,6 +82,7 @@ public final class AdminPlayersUi {
         TargetMenu(int id, Inventory inv, ServerPlayer viewer, EconomyManager eco, PlayerPickerUi.Target target) {
             super(MenuType.GENERIC_9x3, id);
             this.viewer = viewer;
+            this.t = Translations.of(viewer);
             this.eco = eco;
             this.target = refresh(eco, target);
 
@@ -95,51 +100,51 @@ public final class AdminPlayersUi {
             long balance = eco.getBalance(target.id(), true);
 
             ServerPlayer online = viewer.level().getServer().getPlayerList().getPlayer(target.id());
-            ItemStack head = MenuUiSupport.createBalanceItem(eco, target.id(), online, target.name());
+            ItemStack head = MenuUiSupport.createBalanceItem(t, eco, target.id(), online, target.name());
             head.set(DataComponents.LORE, new ItemLore(List.of(
-                    MenuUiSupport.balanceLore(balance),
-                    MenuUiSupport.labeledValue("Status", online != null ? "Online" : "Offline",
+                    MenuUiSupport.balanceLore(t, balance),
+                    MenuUiSupport.labeledValue(t, t.tr("economycraft.common.status"), online != null ? t.tr("economycraft.common.online") : t.tr("economycraft.common.offline"),
                             MenuUiSupport.LABEL_PRIMARY_COLOR))));
             container.setItem(TARGET, head);
 
             Integer orderOverride = eco.getOrders().getLimitOverride(target.id());
-            container.setItem(MAX_ORDERS, MenuUiSupport.button(Items.WRITABLE_BOOK, "Max Orders", ChatFormatting.AQUA,
-                    MenuUiSupport.hint("Most active order requests this player can have."),
-                    MenuUiSupport.labeledValue("Now",
-                            limitLabel(orderOverride, EconomyConfig.get().orders.maxActivePerPlayer),
+            container.setItem(MAX_ORDERS, MenuUiSupport.button(Items.WRITABLE_BOOK, t.tr("economycraft.admin.players.max_orders.name"), ChatFormatting.AQUA,
+                    MenuUiSupport.hint(t.tr("economycraft.admin.players.max_orders.desc")),
+                    MenuUiSupport.labeledValue(t, t.tr("economycraft.common.now"),
+                            limitLabel(t, orderOverride, EconomyConfig.get().orders.maxActivePerPlayer),
                             MenuUiSupport.LABEL_PRIMARY_COLOR),
-                    MenuUiSupport.labeledValue("Click", "Set a limit", MenuUiSupport.LABEL_SECONDARY_COLOR),
-                    MenuUiSupport.labeledValue("Right-click", "Use server default", MenuUiSupport.LABEL_SECONDARY_COLOR)));
+                    MenuUiSupport.labeledValue(t, t.tr("economycraft.common.click"), t.tr("economycraft.admin.players.limit.set"), MenuUiSupport.LABEL_SECONDARY_COLOR),
+                    MenuUiSupport.labeledValue(t, t.tr("economycraft.admin.right_click"), t.tr("economycraft.admin.players.limit.use_default"), MenuUiSupport.LABEL_SECONDARY_COLOR)));
 
-            container.setItem(GIVE, MenuUiSupport.button(Items.EMERALD, "Give money", ChatFormatting.GREEN,
-                    MenuUiSupport.hint("Add to this player's balance.")));
-            container.setItem(TAKE, MenuUiSupport.button(Items.REDSTONE, "Take money", ChatFormatting.RED,
-                    MenuUiSupport.hint("Remove from this player's balance.")));
-            container.setItem(TRANSACTIONS, MenuUiSupport.button(Items.MAP, "Transactions", ChatFormatting.AQUA,
-                    MenuUiSupport.hint("Browse this player's balance history.")));
-            container.setItem(SET, MenuUiSupport.button(Items.GOLD_INGOT, "Set balance", ChatFormatting.GOLD,
-                    MenuUiSupport.hint("Overwrite the balance with an exact amount.")));
-            container.setItem(WIPE, MenuUiSupport.button(ItemsCompat.redStainedGlassPane(), "Remove from economy",
+            container.setItem(GIVE, MenuUiSupport.button(Items.EMERALD, t.tr("economycraft.admin.players.give.name"), ChatFormatting.GREEN,
+                    MenuUiSupport.hint(t.tr("economycraft.admin.players.give.desc"))));
+            container.setItem(TAKE, MenuUiSupport.button(Items.REDSTONE, t.tr("economycraft.admin.players.take.name"), ChatFormatting.RED,
+                    MenuUiSupport.hint(t.tr("economycraft.admin.players.take.desc"))));
+            container.setItem(TRANSACTIONS, MenuUiSupport.button(Items.MAP, t.tr("economycraft.admin.players.transactions.name"), ChatFormatting.AQUA,
+                    MenuUiSupport.hint(t.tr("economycraft.admin.players.transactions.desc"))));
+            container.setItem(SET, MenuUiSupport.button(Items.GOLD_INGOT, t.tr("economycraft.admin.players.set.name"), ChatFormatting.GOLD,
+                    MenuUiSupport.hint(t.tr("economycraft.admin.players.set.desc"))));
+            container.setItem(WIPE, MenuUiSupport.button(ItemsCompat.redStainedGlassPane(), t.tr("economycraft.admin.players.remove.name"),
                     ChatFormatting.DARK_RED,
-                    MenuUiSupport.hint("Deletes their account entirely."),
-                    MenuUiSupport.hint("They start fresh next time they join.")));
+                    MenuUiSupport.hint(t.tr("economycraft.admin.players.remove.desc1")),
+                    MenuUiSupport.hint(t.tr("economycraft.admin.players.remove.desc2"))));
 
             Integer auctionOverride = eco.getAuctions().getLimitOverride(target.id());
-            container.setItem(MAX_AUCTIONS, MenuUiSupport.button(Items.CHEST, "Max Auctions", ChatFormatting.AQUA,
-                    MenuUiSupport.hint("Most active auction listings this player can have."),
-                    MenuUiSupport.labeledValue("Now",
-                            limitLabel(auctionOverride, EconomyConfig.get().auction.maxActivePerPlayer),
+            container.setItem(MAX_AUCTIONS, MenuUiSupport.button(Items.CHEST, t.tr("economycraft.admin.players.max_auctions.name"), ChatFormatting.AQUA,
+                    MenuUiSupport.hint(t.tr("economycraft.admin.players.max_auctions.desc")),
+                    MenuUiSupport.labeledValue(t, t.tr("economycraft.common.now"),
+                            limitLabel(t, auctionOverride, EconomyConfig.get().auction.maxActivePerPlayer),
                             MenuUiSupport.LABEL_PRIMARY_COLOR),
-                    MenuUiSupport.labeledValue("Click", "Set a limit", MenuUiSupport.LABEL_SECONDARY_COLOR),
-                    MenuUiSupport.labeledValue("Right-click", "Use server default", MenuUiSupport.LABEL_SECONDARY_COLOR)));
+                    MenuUiSupport.labeledValue(t, t.tr("economycraft.common.click"), t.tr("economycraft.admin.players.limit.set"), MenuUiSupport.LABEL_SECONDARY_COLOR),
+                    MenuUiSupport.labeledValue(t, t.tr("economycraft.admin.right_click"), t.tr("economycraft.admin.players.limit.use_default"), MenuUiSupport.LABEL_SECONDARY_COLOR)));
 
-            container.setItem(BACK, MenuUiSupport.button(Items.BARRIER, "Back",
-                    ChatFormatting.DARK_RED, MenuUiSupport.hint("Pick a different player")));
+            container.setItem(BACK, MenuUiSupport.button(Items.BARRIER, t.tr("economycraft.common.button.back"),
+                    ChatFormatting.DARK_RED, MenuUiSupport.hint(t.tr("economycraft.admin.players.back_hint"))));
             MenuUiSupport.fillBackground(container);
         }
 
         private ItemStack subject() {
-            return MenuUiSupport.createBalanceItem(eco, target.id(), null, target.name());
+            return MenuUiSupport.createBalanceItem(t, eco, target.id(), null, target.name());
         }
 
         @Override
@@ -156,17 +161,17 @@ public final class AdminPlayersUi {
                 case MAX_ORDERS -> {
                     if (kind == ClickKind.PICKUP && dragType == 1) {
                         eco.getOrders().setLimitOverride(target.id(), null);
-                        announce(viewer, "Reset " + target.name() + "'s max orders to the server default");
+                        announce(viewer, t.tr("economycraft.admin.players.max_orders.reset", target.name()));
                         openTarget(viewer, eco, target);
                     } else {
                         Integer override = eco.getOrders().getLimitOverride(target.id());
                         long initial = override != null ? override : EconomyConfig.get().orders.maxActivePerPlayer;
-                        NumberInputUi.open(viewer, "Max Orders for " + target.name(), subject(), "Max active orders",
-                                initial, 0, Integer.MAX_VALUE, new int[]{100, 10, 5, 1}, AdminPlayersUi::describeLimit,
-                                "Confirm", null,
+                        NumberInputUi.open(viewer, t.tr("economycraft.admin.players.max_orders.title", target.name()), subject(), t.tr("economycraft.admin.players.max_orders.label"),
+                                initial, 0, Integer.MAX_VALUE, new int[]{100, 10, 5, 1}, value -> describeLimit(t, value),
+                                t.tr("economycraft.common.button.confirm"), null,
                                 (p, value) -> {
                                     eco.getOrders().setLimitOverride(target.id(), value.intValue());
-                                    announce(p, "Set " + target.name() + "'s max orders to " + describeLimit(value));
+                                    announce(p, t.tr("economycraft.admin.players.max_orders.set", target.name(), describeLimit(t, value)));
                                     openTarget(p, eco, target);
                                 },
                                 p -> openTarget(p, eco, target));
@@ -175,67 +180,67 @@ public final class AdminPlayersUi {
                 case MAX_AUCTIONS -> {
                     if (kind == ClickKind.PICKUP && dragType == 1) {
                         eco.getAuctions().setLimitOverride(target.id(), null);
-                        announce(viewer, "Reset " + target.name() + "'s max auctions to the server default");
+                        announce(viewer, t.tr("economycraft.admin.players.max_auctions.reset", target.name()));
                         openTarget(viewer, eco, target);
                     } else {
                         Integer override = eco.getAuctions().getLimitOverride(target.id());
                         long initial = override != null ? override : EconomyConfig.get().auction.maxActivePerPlayer;
-                        NumberInputUi.open(viewer, "Max Auctions for " + target.name(), subject(), "Max active listings",
-                                initial, 0, Integer.MAX_VALUE, new int[]{100, 10, 5, 1}, AdminPlayersUi::describeLimit,
-                                "Confirm", null,
+                        NumberInputUi.open(viewer, t.tr("economycraft.admin.players.max_auctions.title", target.name()), subject(), t.tr("economycraft.admin.players.max_auctions.label"),
+                                initial, 0, Integer.MAX_VALUE, new int[]{100, 10, 5, 1}, value -> describeLimit(t, value),
+                                t.tr("economycraft.common.button.confirm"), null,
                                 (p, value) -> {
                                     eco.getAuctions().setLimitOverride(target.id(), value.intValue());
-                                    announce(p, "Set " + target.name() + "'s max auctions to " + describeLimit(value));
+                                    announce(p, t.tr("economycraft.admin.players.max_auctions.set", target.name(), describeLimit(t, value)));
                                     openTarget(p, eco, target);
                                 },
                                 p -> openTarget(p, eco, target));
                     }
                 }
-                case GIVE -> NumberInputUi.openMoney(viewer, "Give to " + target.name(), subject(), "Amount",
+                case GIVE -> NumberInputUi.openMoney(viewer, t.tr("economycraft.admin.players.give.title", target.name()), subject(), t.tr("economycraft.common.amount"),
                         100, 1, EconomyManager.maxBalance(),
                         (p, amount) -> {
                             if (eco.addMoney(target.id(), amount, EconomySources.ADMIN_ADD).successful()) {
-                                announce(p, "Gave " + EconomyCraft.formatMoneyChat(amount) + " to " + target.name());
+                                announce(p, t.tr("economycraft.admin.players.give.done", EconomyCraft.formatMoneyChat(amount), target.name()));
                             } else {
                                 EconomySounds.failure(p);
-                                p.sendSystemMessage(MenuUiSupport.line(target.name() + " cannot receive that much.",
+                                p.sendSystemMessage(MenuUiSupport.line(t.tr("economycraft.admin.players.give.error", target.name()),
                                         ChatFormatting.RED));
                             }
                             openTarget(p, eco, target);
                         },
                         p -> openTarget(p, eco, target));
-                case TAKE -> NumberInputUi.openMoney(viewer, "Take from " + target.name(), subject(), "Amount",
+                case TAKE -> NumberInputUi.openMoney(viewer, t.tr("economycraft.admin.players.take.title", target.name()), subject(), t.tr("economycraft.common.amount"),
                         Math.min(100, Math.max(1, balance)), 1, Math.max(1, balance),
                         (p, amount) -> {
                             if (eco.removeMoney(target.id(), amount, EconomySources.ADMIN_REMOVE).successful()) {
-                                announce(p, "Took " + EconomyCraft.formatMoneyChat(amount) + " from " + target.name());
+                                announce(p, t.tr("economycraft.admin.players.take.done", EconomyCraft.formatMoneyChat(amount), target.name()));
                             } else {
                                 EconomySounds.failure(p);
-                                p.sendSystemMessage(MenuUiSupport.line(target.name() + " does not have that much.",
+                                p.sendSystemMessage(MenuUiSupport.line(t.tr("economycraft.admin.players.take.error", target.name()),
                                         ChatFormatting.RED));
                             }
                             openTarget(p, eco, target);
                         },
                         p -> openTarget(p, eco, target));
-                case SET -> NumberInputUi.openMoney(viewer, "Set " + target.name() + "'s balance", subject(), "Balance",
+                case SET -> NumberInputUi.openMoney(viewer, t.tr("economycraft.admin.players.set.title", target.name()), subject(), t.tr("economycraft.common.balance"),
                         balance, 0, EconomyManager.maxBalance(),
                         (p, amount) -> {
                             eco.setMoney(target.id(), amount, EconomySources.ADMIN_SET);
-                            announce(p, "Set " + target.name() + "'s balance to " + EconomyCraft.formatMoneyChat(amount));
+                            announce(p, t.tr("economycraft.admin.players.set.done", target.name(), EconomyCraft.formatMoneyChat(amount)));
                             openTarget(p, eco, target);
                         },
                         p -> openTarget(p, eco, target));
                 case TRANSACTIONS -> {
-                    viewer.closeContainer();
+                    MenuUiSupport.close(viewer);
                     TransactionsUi.openAdmin(viewer, target, p -> openTarget(p, eco, target));
                 }
-                case WIPE -> ConfirmUi.open(viewer, "Remove " + target.name() + "?", subject(), "Remove them",
-                        List.of(MenuUiSupport.balanceLore(balance),
-                                MenuUiSupport.line("Their balance is deleted.", ChatFormatting.RED),
-                                MenuUiSupport.hint("They get a fresh starting balance next join.")),
+                case WIPE -> ConfirmUi.open(viewer, t.tr("economycraft.admin.players.remove.title", target.name()), subject(), t.tr("economycraft.admin.players.remove.confirm"),
+                        List.of(MenuUiSupport.balanceLore(t, balance),
+                                MenuUiSupport.line(t.tr("economycraft.admin.players.remove.warning"), ChatFormatting.RED),
+                                MenuUiSupport.hint(t.tr("economycraft.admin.players.remove.hint"))),
                         p -> {
                             eco.removePlayer(target.id());
-                            announce(p, "Removed " + target.name() + " from the economy");
+                            announce(p, t.tr("economycraft.admin.players.remove.done", target.name()));
                             AdminPlayersUi.open(p, eco);
                         },
                         p -> openTarget(p, eco, target));
@@ -246,9 +251,9 @@ public final class AdminPlayersUi {
             return true;
         }
 
-        private void announce(ServerPlayer admin, String message) {
+        private void announce(ServerPlayer admin, Component message) {
             EconomySounds.click(admin);
-            admin.sendSystemMessage(Component.literal(message).withStyle(ChatFormatting.GREEN));
+            admin.sendSystemMessage(message.copy().withStyle(ChatFormatting.GREEN));
         }
     }
 }

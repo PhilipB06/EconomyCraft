@@ -19,6 +19,7 @@ import com.reazip.economycraft.util.MoneyMath;
 import com.reazip.economycraft.util.ProfileCompat;
 import com.reazip.economycraft.util.TransactionLogWriter;
 import com.reazip.economycraft.util.UuidLongMapStore;
+import com.reazip.economycraft.api.v1.Translations;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.numbers.FixedFormat;
 import net.minecraft.server.MinecraftServer;
@@ -495,11 +496,20 @@ public class EconomyManager {
         return board.addObjective(
                 ECO_BALANCE_OBJECTIVE,
                 ObjectiveCriteria.DUMMY,
-                Component.literal("Balance"),
+                balanceTitle(),
                 ObjectiveCriteria.RenderType.INTEGER,
                 true,
                 null
         );
+    }
+
+    static Component balanceTitle() {
+        return Translations.serverDefault().tr("economycraft.scoreboard.title");
+    }
+
+    public void refreshScoreboardTitle() {
+        Objective existing = server.getScoreboard().getObjective(ECO_BALANCE_OBJECTIVE);
+        if (existing != null) existing.setDisplayName(balanceTitle());
     }
 
     private void ensureObjective(Scoreboard board) {

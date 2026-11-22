@@ -14,9 +14,12 @@ import com.reazip.economycraft.shop.ShopUi;
 import com.reazip.economycraft.util.IdentifierCompat;
 import com.reazip.economycraft.util.ItemPickerUi;
 import com.reazip.economycraft.util.ItemsCompat;
+import com.reazip.economycraft.util.ItemSearch;
 import com.reazip.economycraft.util.MenuUiSupport;
 import com.reazip.economycraft.util.NumberInputUi;
 import com.reazip.economycraft.util.TextInputUi;
+import com.reazip.economycraft.api.v1.Translations;
+import com.reazip.economycraft.api.v1.Translator;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -104,7 +107,8 @@ public final class AdminShopUi {
     }
 
     private static void openRoot(ServerPlayer player, EconomyManager eco, Origin origin, int page) {
-        MenuUiSupport.openMenu(player, "Shop Editor", (id, inv) -> new CategoryMenu(id, inv, player, eco, origin, page));
+        Translator t = Translations.of(player);
+        MenuUiSupport.openMenu(player, t.tr("economycraft.admin.shop.editor.title"), (id, inv) -> new CategoryMenu(id, inv, player, eco, origin, page));
     }
 
     private static void exit(ServerPlayer player, EconomyManager eco, Origin origin) {
@@ -117,45 +121,50 @@ public final class AdminShopUi {
 
     private static void openList(ServerPlayer player, EconomyManager eco, Origin origin, @Nullable String category,
                                  @Nullable String query, int page) {
-        String title;
+        Translator t = Translations.of(player);
+        Component title;
         if (query != null && category != null) {
-            title = ShopDisplay.getCategoryName(eco.getPrices(), category, category) + ": " + query;
+            title = t.tr("economycraft.admin.shop.list.category_search", ShopDisplay.getCategoryName(eco.getPrices(), category, category), query);
         } else if (query != null) {
-            title = "Search: " + query;
+            title = t.tr("economycraft.input.text.search", query);
         } else if (category != null) {
-            title = ShopDisplay.getCategoryName(eco.getPrices(), category, category);
+            title = Component.literal(ShopDisplay.getCategoryName(eco.getPrices(), category, category));
         } else {
-            title = "All Items";
+            title = t.tr("economycraft.admin.shop.list.all_title");
         }
         MenuUiSupport.openMenu(player, title, (id, inv) -> new ListMenu(id, inv, player, eco, origin, category, query, page, false));
     }
 
     private static void openRemoved(ServerPlayer player, EconomyManager eco, Origin origin, @Nullable String query, int page) {
-        String title = query != null ? "Removed: " + query : "Removed Items";
+        Translator t = Translations.of(player);
+        Component title = query != null ? t.tr("economycraft.admin.shop.removed.search_title", query) : t.tr("economycraft.admin.shop.removed.title");
         MenuUiSupport.openMenu(player, title, (id, inv) -> new ListMenu(id, inv, player, eco, origin, null, query, page, true));
     }
 
     private static void openEditor(ServerPlayer player, EconomyManager eco, Origin origin, Draft draft,
                                    @Nullable String returnCategory) {
-        MenuUiSupport.openMenu(player, "Edit Item",
+        Translator t = Translations.of(player);
+        MenuUiSupport.openMenu(player, t.tr("economycraft.admin.shop.item_editor.title"),
                 (id, inv) -> new EditorMenu(id, inv, player, eco, origin, draft, returnCategory));
     }
 
     private static void openCategoryEditor(ServerPlayer player, EconomyManager eco, Origin origin,
                                            String category, int returnPage) {
-        MenuUiSupport.openMenu(player, "Edit Category", (id, inv) -> new CategoryEditorMenu(
+        Translator t = Translations.of(player);
+        MenuUiSupport.openMenu(player, t.tr("economycraft.admin.shop.category_editor.title"), (id, inv) -> new CategoryEditorMenu(
                 id, inv, player, eco, origin, toCategoryDraft(eco.getPrices(), category), returnPage));
     }
 
     private static void startAdd(ServerPlayer player, EconomyManager eco, Origin origin, @Nullable String category) {
+        Translator t = Translations.of(player);
         PriceRegistry prices = eco.getPrices();
-        ItemPickerUi.open(player, "Pick an item to add", ItemPickerUi.Source.INVENTORY_AND_ALL, null,
+        ItemPickerUi.open(player, t.tr("economycraft.admin.shop.add.pick_title"), ItemPickerUi.Source.INVENTORY_AND_ALL, null,
                 (picker, choice) -> {
                     ItemStack prototype = choice.prototype().copyWithCount(1);
                     IdentifierCompat.Id id = IdentifierCompat.wrap(BuiltInRegistries.ITEM.getKey(prototype.getItem()));
                     if (id == null) {
                         EconomySounds.failure(picker);
-                        picker.sendSystemMessage(MenuUiSupport.line("That item has no id and cannot be priced.",
+                        picker.sendSystemMessage(MenuUiSupport.line(t.tr("economycraft.admin.shop.add.error.no_id"),
                                 ChatFormatting.RED));
                         openList(picker, eco, origin, category, null, 0);
                         return;
@@ -166,7 +175,7 @@ public final class AdminShopUi {
                         PriceRegistry.PriceEntry existing = prices.findByKey(id.asString());
                         if (existing != null) {
                             picker.sendSystemMessage(MenuUiSupport.line(
-                                    prototype.getHoverName().getString() + " is already in the shop - opening it.",
+                                    t.tr("economycraft.admin.shop.add.already_in_shop", Translations.itemName(prototype)),
                                     ChatFormatting.YELLOW));
                             openEditor(picker, eco, origin, toDraft(existing, picker), category);
                             return;
@@ -177,8 +186,7 @@ public final class AdminShopUi {
                                 openList(picker, eco, origin, category, null, 0);
                                 return;
                             }
-                            picker.sendSystemMessage(Component.literal("Restored " + prototype.getHoverName().getString()
-                                    + " with its previous price.").withStyle(ChatFormatting.GREEN));
+                            picker.sendSystemMessage(t.tr("economycraft.admin.shop.add.restored", Translations.itemName(prototype)).withStyle(ChatFormatting.GREEN));
                             openEditor(picker, eco, origin, toDraft(restored, picker), category);
                             return;
                         }
@@ -193,19 +201,19 @@ public final class AdminShopUi {
                         openList(picker, eco, origin, category, null, 0);
                         return;
                     }
-                    picker.sendSystemMessage(Component.literal("Added " + prototype.getHoverName().getString()
-                            + " to the shop.").withStyle(ChatFormatting.GREEN));
+                    picker.sendSystemMessage(t.tr("economycraft.admin.shop.add.added", Translations.itemName(prototype)).withStyle(ChatFormatting.GREEN));
                     openEditor(picker, eco, origin, draft, category);
                 },
                 p -> openList(p, eco, origin, category, null, 0));
     }
 
     private static boolean store(ServerPlayer player, EconomyManager eco, Draft draft) {
+        Translator t = Translations.of(player);
         boolean ok = eco.getPrices().upsert(draft.key(), draft.category(), draft.stack(),
                 draft.unitBuy(), draft.unitSell(), draft.customItem(), draft.dynamicPriceEnabled());
         if (!ok) {
             EconomySounds.failure(player);
-            player.sendSystemMessage(MenuUiSupport.line("Could not write prices.json. Check the server log.",
+            player.sendSystemMessage(MenuUiSupport.line(t.tr("economycraft.admin.error.prices_write"),
                     ChatFormatting.RED));
         }
         return ok;
@@ -213,11 +221,12 @@ public final class AdminShopUi {
 
     @Nullable
     private static PriceRegistry.PriceEntry restore(ServerPlayer player, EconomyManager eco, String key) {
+        Translator t = Translations.of(player);
         PriceRegistry prices = eco.getPrices();
         PriceRegistry.PriceEntry restored = prices.restore(key) ? prices.findByKey(key) : null;
         if (restored == null) {
             EconomySounds.failure(player);
-            player.sendSystemMessage(MenuUiSupport.line("Could not restore that item. Check the server log.",
+            player.sendSystemMessage(MenuUiSupport.line(t.tr("economycraft.admin.shop.error.restore_failed"),
                     ChatFormatting.RED));
         }
         return restored;
@@ -236,43 +245,43 @@ public final class AdminShopUi {
                 Math.max(1, entry.stack()), entry.unitBuy(), entry.unitSell(), entry.dynamicPriceEnabled());
     }
 
-    private static List<Component> dynamicPriceLines(EconomyManager eco, Draft draft) {
+    private static List<Component> dynamicPriceLines(Translator t, EconomyManager eco, Draft draft) {
         boolean active = draft.unitBuy() > 0 && eco.isDynamicPricingActive(draft.category(), draft.dynamicPriceEnabled());
         if (!active) {
             return List.of();
         }
         long current = eco.getEffectiveBuyPrice(draft.unitBuy(), active);
         return List.of(
-                MenuUiSupport.labeledValue("Base Buy Price", EconomyCraft.formatMoney(draft.unitBuy()), MenuUiSupport.LABEL_PRIMARY_COLOR),
-                MenuUiSupport.labeledValue("Current Buy Price", EconomyCraft.formatMoney(current), MenuUiSupport.LABEL_PRIMARY_COLOR),
-                MenuUiSupport.labeledValue("Current Multiplier", EconomyCraft.formatMultiplier(eco.getDynamicPriceMultiplier()), MenuUiSupport.LABEL_PRIMARY_COLOR)
+                MenuUiSupport.labeledValue(t, t.tr("economycraft.admin.shop.dynamic.base_buy"), EconomyCraft.formatMoney(draft.unitBuy()), MenuUiSupport.LABEL_PRIMARY_COLOR),
+                MenuUiSupport.labeledValue(t, t.tr("economycraft.admin.shop.dynamic.current_buy"), EconomyCraft.formatMoney(current), MenuUiSupport.LABEL_PRIMARY_COLOR),
+                MenuUiSupport.labeledValue(t, t.tr("economycraft.admin.shop.dynamic.current_multiplier"), EconomyCraft.formatMultiplier(eco.getDynamicPriceMultiplier()), MenuUiSupport.LABEL_PRIMARY_COLOR)
         );
     }
 
-    private static ItemStack dynamicPriceToggleButton(boolean enabled, String hint) {
+    private static ItemStack dynamicPriceToggleButton(Translator t, boolean enabled, Component hint) {
         return MenuUiSupport.button(
                 enabled ? ItemsCompat.limeStainedGlassPane() : ItemsCompat.redStainedGlassPane(),
-                "Dynamic Pricing", enabled ? ChatFormatting.GREEN : ChatFormatting.RED,
+                t.tr("economycraft.admin.shop.dynamic.name"), enabled ? ChatFormatting.GREEN : ChatFormatting.RED,
                 MenuUiSupport.hint(hint),
-                MenuUiSupport.labeledValue("Now", enabled ? "On" : "Off", MenuUiSupport.LABEL_PRIMARY_COLOR),
-                MenuUiSupport.labeledValue("Click", enabled ? "Turn off" : "Turn on", MenuUiSupport.LABEL_SECONDARY_COLOR));
+                MenuUiSupport.labeledValue(t, t.tr("economycraft.common.now"), enabled ? t.tr("economycraft.common.on") : t.tr("economycraft.common.off"), MenuUiSupport.LABEL_PRIMARY_COLOR),
+                MenuUiSupport.labeledValue(t, t.tr("economycraft.common.click"), enabled ? t.tr("economycraft.common.turn_off") : t.tr("economycraft.common.turn_on"), MenuUiSupport.LABEL_SECONDARY_COLOR));
     }
 
-    private static List<Component> draftLore(Draft draft, List<Component> dynamicLines) {
+    private static List<Component> draftLore(Translator t, Draft draft, List<Component> dynamicLines) {
         List<Component> lore = new ArrayList<>();
-        lore.add(MenuUiSupport.labeledValue("Category", draft.category(), MenuUiSupport.LABEL_PRIMARY_COLOR));
+        lore.add(MenuUiSupport.labeledValue(t, t.tr("economycraft.admin.shop.label.category"), draft.category(), MenuUiSupport.LABEL_PRIMARY_COLOR));
         if (!dynamicLines.isEmpty()) {
             lore.addAll(dynamicLines);
         } else {
-            lore.add(MenuUiSupport.labeledValue("Buy", draft.unitBuy() > 0
-                    ? EconomyCraft.formatMoney(draft.unitBuy()) : "not for sale", MenuUiSupport.LABEL_PRIMARY_COLOR));
+            lore.add(MenuUiSupport.labeledValue(t, t.tr("economycraft.shop.label.buy"), draft.unitBuy() > 0
+                    ? Component.literal(EconomyCraft.formatMoney(draft.unitBuy())) : t.tr("economycraft.admin.shop.not_for_sale"), MenuUiSupport.LABEL_PRIMARY_COLOR));
         }
-        lore.add(MenuUiSupport.labeledValue("Sell", draft.unitSell() > 0
-                ? EconomyCraft.formatMoney(draft.unitSell()) : "not sellable", MenuUiSupport.LABEL_PRIMARY_COLOR));
-        lore.add(MenuUiSupport.labeledValue("Bulk amount", String.valueOf(draft.stack()),
+        lore.add(MenuUiSupport.labeledValue(t, t.tr("economycraft.shop.label.sell"), draft.unitSell() > 0
+                ? Component.literal(EconomyCraft.formatMoney(draft.unitSell())) : t.tr("economycraft.admin.shop.not_sellable"), MenuUiSupport.LABEL_PRIMARY_COLOR));
+        lore.add(MenuUiSupport.labeledValue(t, t.tr("economycraft.admin.shop.label.bulk_amount"), String.valueOf(draft.stack()),
                 MenuUiSupport.LABEL_PRIMARY_COLOR));
         if (draft.customItem() != null) {
-            lore.add(MenuUiSupport.hint("Custom data kept"));
+            lore.add(MenuUiSupport.hint(t.tr("economycraft.admin.shop.custom_data_kept")));
         }
         return lore;
     }
@@ -305,12 +314,13 @@ public final class AdminShopUi {
     }
 
     private static boolean storeCategory(ServerPlayer player, EconomyManager eco, CategoryDraft draft) {
+        Translator t = Translations.of(player);
         boolean ok = eco.getPrices().upsertCategory(draft.key(), draft.name(),
                 draft.color() != null ? draft.color().name().toLowerCase(Locale.ROOT) : null,
                 draft.icon(), draft.enabled(), draft.dynamicPriceEnabled());
         if (!ok) {
             EconomySounds.failure(player);
-            player.sendSystemMessage(MenuUiSupport.line("Could not write prices.json. Check the server log.",
+            player.sendSystemMessage(MenuUiSupport.line(t.tr("economycraft.admin.error.prices_write"),
                     ChatFormatting.RED));
         }
         return ok;
@@ -349,6 +359,7 @@ public final class AdminShopUi {
 
     private static class CategoryMenu extends CompatMenu {
         private final ServerPlayer viewer;
+        private final Translator t;
         private final EconomyManager eco;
         private final Origin origin;
         private final SimpleContainer container = new SimpleContainer(54);
@@ -359,6 +370,7 @@ public final class AdminShopUi {
         CategoryMenu(int id, Inventory inv, ServerPlayer viewer, EconomyManager eco, Origin origin, int page) {
             super(MenuType.GENERIC_9x6, id);
             this.viewer = viewer;
+            this.t = Translations.of(viewer);
             this.eco = eco;
             this.origin = origin;
             this.categories = collect(eco.getPrices());
@@ -407,43 +419,43 @@ public final class AdminShopUi {
                         .withStyle(s -> s.withItalic(false).withBold(true)
                                 .withColor(ShopDisplay.getCategoryColor(prices, category, category))));
                 icon.set(DataComponents.LORE, new ItemLore(List.of(
-                        MenuUiSupport.labeledValue("Id", category, MenuUiSupport.LABEL_PRIMARY_COLOR),
-                        MenuUiSupport.labeledValue("Items", String.valueOf(prices.allByCategory(category).size()),
+                        MenuUiSupport.labeledValue(t, t.tr("economycraft.admin.shop.label.id"), category, MenuUiSupport.LABEL_PRIMARY_COLOR),
+                        MenuUiSupport.labeledValue(t, t.tr("economycraft.admin.shop.items"), String.valueOf(prices.allByCategory(category).size()),
                                 MenuUiSupport.LABEL_PRIMARY_COLOR),
-                        MenuUiSupport.labeledValue("Status", prices.isCategoryEnabled(category) ? "On" : "Off",
+                        MenuUiSupport.labeledValue(t, t.tr("economycraft.common.status"), prices.isCategoryEnabled(category) ? t.tr("economycraft.common.on") : t.tr("economycraft.common.off"),
                                 MenuUiSupport.LABEL_PRIMARY_COLOR),
-                        MenuUiSupport.labeledValue("Left click", "Edit items", MenuUiSupport.LABEL_SECONDARY_COLOR),
-                        MenuUiSupport.labeledValue("Right click", "Edit category", MenuUiSupport.LABEL_SECONDARY_COLOR))));
+                        MenuUiSupport.labeledValue(t, t.tr("economycraft.common.left_click"), t.tr("economycraft.admin.shop.category.edit_items"), MenuUiSupport.LABEL_SECONDARY_COLOR),
+                        MenuUiSupport.labeledValue(t, t.tr("economycraft.common.right_click"), t.tr("economycraft.admin.shop.category.edit_category"), MenuUiSupport.LABEL_SECONDARY_COLOR))));
                 int slot = ShopDisplay.STAR_SLOT_ORDER.get(i);
                 container.setItem(slot, icon);
                 slotToIndex[slot] = index;
             }
 
             if (categories.isEmpty()) {
-                container.setItem(22, MenuUiSupport.button(Items.BOOK, "The shop is empty", ChatFormatting.YELLOW,
-                        MenuUiSupport.hint("Click \"Add item\" to start,"),
-                        MenuUiSupport.hint("or bring items back from \"Removed items\".")));
+                container.setItem(22, MenuUiSupport.button(Items.BOOK, t.tr("economycraft.admin.shop.empty.name"), ChatFormatting.YELLOW,
+                        MenuUiSupport.hint(t.tr("economycraft.admin.shop.empty.desc1")),
+                        MenuUiSupport.hint(t.tr("economycraft.admin.shop.empty.desc2"))));
             }
 
-            container.setItem(NAV, MenuUiSupport.backButton());
-            container.setItem(NAV + 1, MenuUiSupport.button(Items.WRITABLE_BOOK, "Add item", ChatFormatting.GREEN,
-                    MenuUiSupport.hint("Pick any item, then set its price."),
-                    MenuUiSupport.hint("Named or enchanted items keep"),
-                    MenuUiSupport.hint("their name, enchants and contents.")));
-            container.setItem(NAV + 2, MenuUiSupport.button(Items.CAULDRON, "Removed items", ChatFormatting.RED,
-                    MenuUiSupport.hint("Items taken out of the shop."),
-                    MenuUiSupport.hint("Click one to put it back."),
-                    MenuUiSupport.labeledValue("Total", String.valueOf(prices.removedEntries().size()),
+            container.setItem(NAV, MenuUiSupport.backButton(t));
+            container.setItem(NAV + 1, MenuUiSupport.button(Items.WRITABLE_BOOK, t.tr("economycraft.admin.shop.add.name"), ChatFormatting.GREEN,
+                    MenuUiSupport.hint(t.tr("economycraft.admin.shop.add.desc")),
+                    MenuUiSupport.hint(t.tr("economycraft.admin.shop.add.desc_custom1")),
+                    MenuUiSupport.hint(t.tr("economycraft.admin.shop.add.desc_custom2"))));
+            container.setItem(NAV + 2, MenuUiSupport.button(Items.CAULDRON, t.tr("economycraft.admin.shop.removed.name"), ChatFormatting.RED,
+                    MenuUiSupport.hint(t.tr("economycraft.admin.shop.removed.desc1")),
+                    MenuUiSupport.hint(t.tr("economycraft.admin.shop.removed.desc2")),
+                    MenuUiSupport.labeledValue(t, t.tr("economycraft.admin.shop.total"), String.valueOf(prices.removedEntries().size()),
                             MenuUiSupport.LABEL_PRIMARY_COLOR)));
 
-            if (page > 0) container.setItem(NAV + 3, MenuUiSupport.prevPageButton());
-            container.setItem(NAV + 4, MenuUiSupport.pageIndicator(page, totalPages));
-            if (start + GRID_SLOTS < categories.size()) container.setItem(NAV + 5, MenuUiSupport.nextPageButton());
+            if (page > 0) container.setItem(NAV + 3, MenuUiSupport.prevPageButton(t));
+            container.setItem(NAV + 4, MenuUiSupport.pageIndicator(t, page, totalPages));
+            if (start + GRID_SLOTS < categories.size()) container.setItem(NAV + 5, MenuUiSupport.nextPageButton(t));
 
-            container.setItem(NAV + 7, MenuUiSupport.button(Items.CHEST, "All items", ChatFormatting.GOLD,
-                    MenuUiSupport.labeledValue("Total", String.valueOf(prices.allEntries().size()),
+            container.setItem(NAV + 7, MenuUiSupport.button(Items.CHEST, t.tr("economycraft.admin.shop.all.name"), ChatFormatting.GOLD,
+                    MenuUiSupport.labeledValue(t, t.tr("economycraft.admin.shop.total"), String.valueOf(prices.allEntries().size()),
                             MenuUiSupport.LABEL_PRIMARY_COLOR)));
-            container.setItem(NAV + 8, MenuUiSupport.searchButton());
+            container.setItem(NAV + 8, MenuUiSupport.searchButton(t));
 
             MenuUiSupport.fillBackground(container);
         }
@@ -473,7 +485,7 @@ public final class AdminShopUi {
             }
             if (slot == NAV + 1) {
                 EconomySounds.click(viewer);
-                viewer.closeContainer();
+                MenuUiSupport.close(viewer);
                 startAdd(viewer, eco, origin, null);
                 return true;
             }
@@ -491,7 +503,7 @@ public final class AdminShopUi {
             }
             if (slot == NAV + 8) {
                 EconomySounds.click(viewer);
-                TextInputUi.openSearch(viewer, "Search shop items", (p, q) -> openList(p, eco, origin, null, q, 0));
+                TextInputUi.openSearch(viewer, t.tr("economycraft.admin.shop.search.title"), (p, q) -> openList(p, eco, origin, null, q, 0));
                 return true;
             }
             return true;
@@ -500,6 +512,7 @@ public final class AdminShopUi {
 
     private static class ListMenu extends CompatMenu {
         private final ServerPlayer viewer;
+        private final Translator t;
         private final EconomyManager eco;
         private final Origin origin;
         @Nullable private final String category;
@@ -513,14 +526,15 @@ public final class AdminShopUi {
                  @Nullable String category, @Nullable String query, int page, boolean removed) {
             super(MenuType.GENERIC_9x6, id);
             this.viewer = viewer;
+            this.t = Translations.of(viewer);
             this.eco = eco;
             this.origin = origin;
             this.category = category;
             this.query = query;
             this.removed = removed;
             this.entries = removed
-                    ? (query != null ? eco.getPrices().searchRemoved(query) : eco.getPrices().removedEntries())
-                    : resolve(eco.getPrices(), category, query);
+                    ? (query != null ? eco.getPrices().searchRemoved(ItemSearch.of(query, viewer)) : eco.getPrices().removedEntries())
+                    : resolve(eco.getPrices(), category, query, viewer);
             this.page = Math.clamp(page, 0, Math.max(0, MenuUiSupport.totalPages(entries.size(), GRID_SLOTS) - 1));
 
             for (Slot slot : MenuUiSupport.readOnlyGridSlots(container, 54)) {
@@ -533,8 +547,8 @@ public final class AdminShopUi {
         }
 
         private static List<PriceRegistry.PriceEntry> resolve(PriceRegistry prices, @Nullable String category,
-                                                              @Nullable String query) {
-            if (query != null) return prices.searchAll(query, category);
+                                                              @Nullable String query, ServerPlayer viewer) {
+            if (query != null) return prices.searchAll(ItemSearch.of(query, viewer), category);
             if (category != null) return prices.allByCategory(category);
             List<PriceRegistry.PriceEntry> all = new ArrayList<>(prices.allEntries());
             all.sort((a, b) -> String.CASE_INSENSITIVE_ORDER.compare(a.key(), b.key()));
@@ -556,9 +570,9 @@ public final class AdminShopUi {
                 display.setCount(1);
 
                 Draft itemDraft = toDraft(entry, viewer);
-                List<Component> lore = new ArrayList<>(draftLore(itemDraft,
-                        removed ? List.of() : dynamicPriceLines(eco, itemDraft)));
-                lore.add(MenuUiSupport.labeledValue("Click", removed ? "Put back in the shop" : "Edit",
+                List<Component> lore = new ArrayList<>(draftLore(t, itemDraft,
+                        removed ? List.of() : dynamicPriceLines(t, eco, itemDraft)));
+                lore.add(MenuUiSupport.labeledValue(t, t.tr("economycraft.common.click"), removed ? t.tr("economycraft.admin.shop.removed.put_back") : t.tr("economycraft.admin.shop.edit"),
                         MenuUiSupport.LABEL_SECONDARY_COLOR));
                 display.set(DataComponents.LORE, new ItemLore(lore));
                 container.setItem(i, display);
@@ -566,27 +580,27 @@ public final class AdminShopUi {
 
             if (entries.isEmpty()) {
                 container.setItem(22, removed
-                        ? MenuUiSupport.button(Items.BOOK, "Nothing removed", ChatFormatting.YELLOW,
-                                MenuUiSupport.hint("Every item is in the shop."))
-                        : MenuUiSupport.button(Items.BOOK, "Nothing here yet", ChatFormatting.YELLOW,
-                                MenuUiSupport.hint("Click \"Add item\" below.")));
+                        ? MenuUiSupport.button(Items.BOOK, t.tr("economycraft.admin.shop.removed.empty.name"), ChatFormatting.YELLOW,
+                                MenuUiSupport.hint(t.tr("economycraft.admin.shop.removed.empty.desc")))
+                        : MenuUiSupport.button(Items.BOOK, t.tr("economycraft.admin.shop.list.empty.name"), ChatFormatting.YELLOW,
+                                MenuUiSupport.hint(t.tr("economycraft.admin.shop.list.empty.desc"))));
             }
 
-            container.setItem(NAV, MenuUiSupport.backButton());
+            container.setItem(NAV, MenuUiSupport.backButton(t));
             if (!removed) {
-                container.setItem(NAV + 1, MenuUiSupport.button(Items.WRITABLE_BOOK, "Add item", ChatFormatting.GREEN,
+                container.setItem(NAV + 1, MenuUiSupport.button(Items.WRITABLE_BOOK, t.tr("economycraft.admin.shop.add.name"), ChatFormatting.GREEN,
                         MenuUiSupport.hint(category != null
-                                ? "New items land in \"" + category + "\"."
-                                : "Pick any item, then set its price.")));
+                                ? t.tr("economycraft.admin.shop.add.lands_in", category)
+                                : t.tr("economycraft.admin.shop.add.desc"))));
             }
 
-            if (page > 0) container.setItem(NAV + 3, MenuUiSupport.prevPageButton());
-            container.setItem(NAV + 4, MenuUiSupport.pageIndicator(page, totalPages));
-            if (start + GRID_SLOTS < entries.size()) container.setItem(NAV + 5, MenuUiSupport.nextPageButton());
+            if (page > 0) container.setItem(NAV + 3, MenuUiSupport.prevPageButton(t));
+            container.setItem(NAV + 4, MenuUiSupport.pageIndicator(t, page, totalPages));
+            if (start + GRID_SLOTS < entries.size()) container.setItem(NAV + 5, MenuUiSupport.nextPageButton(t));
 
             container.setItem(NAV + 8, query != null
-                    ? MenuUiSupport.clearSearchButton(query)
-                    : MenuUiSupport.searchButton());
+                    ? MenuUiSupport.clearSearchButton(t, query)
+                    : MenuUiSupport.searchButton(t));
 
             MenuUiSupport.fillFooter(container);
         }
@@ -615,7 +629,7 @@ public final class AdminShopUi {
             }
             if (slot == NAV + 1 && !removed) {
                 EconomySounds.click(viewer);
-                viewer.closeContainer();
+                MenuUiSupport.close(viewer);
                 startAdd(viewer, eco, origin, category);
                 return true;
             }
@@ -626,11 +640,11 @@ public final class AdminShopUi {
                 if (query != null) {
                     reopen(viewer, null, 0);
                 } else {
-                    String title = removed
-                            ? "Search removed items"
+                    Component title = removed
+                            ? t.tr("economycraft.admin.shop.removed.search_input_title")
                             : category == null
-                            ? "Search shop items"
-                            : "Search " + ShopDisplay.getCategoryName(eco.getPrices(), category, category);
+                            ? t.tr("economycraft.admin.shop.search.title")
+                            : t.tr("economycraft.admin.shop.search.category_title", ShopDisplay.getCategoryName(eco.getPrices(), category, category));
                     TextInputUi.openSearch(viewer, title, (p, q) -> reopen(p, q, 0));
                 }
                 return true;
@@ -648,10 +662,10 @@ public final class AdminShopUi {
 
         private void restoreAt(int index) {
             PriceRegistry.PriceEntry entry = entries.get(index);
-            String name = ShopDisplay.createDisplayStack(entry, viewer).getHoverName().getString();
+            Component name = Translations.itemName(ShopDisplay.createDisplayStack(entry, viewer));
             if (restore(viewer, eco, entry.key()) == null) return;
             EconomySounds.click(viewer);
-            viewer.sendSystemMessage(Component.literal("Put " + name + " back in the shop.")
+            viewer.sendSystemMessage(t.tr("economycraft.admin.shop.removed.restored", name)
                     .withStyle(ChatFormatting.GREEN));
             reopen(viewer, query, page);
         }
@@ -668,6 +682,7 @@ public final class AdminShopUi {
         private static final int BACK = 18;
 
         private final ServerPlayer viewer;
+        private final Translator t;
         private final EconomyManager eco;
         private final Origin origin;
         private final CategoryDraft draft;
@@ -678,6 +693,7 @@ public final class AdminShopUi {
                            CategoryDraft draft, int returnPage) {
             super(MenuType.GENERIC_9x3, id);
             this.viewer = viewer;
+            this.t = Translations.of(viewer);
             this.eco = eco;
             this.origin = origin;
             this.draft = draft;
@@ -704,33 +720,33 @@ public final class AdminShopUi {
             display.set(DataComponents.CUSTOM_NAME, Component.literal(categoryDraftName(draft))
                     .withStyle(s -> s.withItalic(false).withBold(true).withColor(effectiveColor())));
             display.set(DataComponents.LORE, new ItemLore(List.of(
-                    MenuUiSupport.labeledValue("Id", draft.key(), MenuUiSupport.LABEL_PRIMARY_COLOR),
-                    MenuUiSupport.labeledValue("Items", String.valueOf(eco.getPrices().categoryItemCount(draft.key())),
+                    MenuUiSupport.labeledValue(t, t.tr("economycraft.admin.shop.label.id"), draft.key(), MenuUiSupport.LABEL_PRIMARY_COLOR),
+                    MenuUiSupport.labeledValue(t, t.tr("economycraft.admin.shop.items"), String.valueOf(eco.getPrices().categoryItemCount(draft.key())),
                             MenuUiSupport.LABEL_PRIMARY_COLOR),
-                    MenuUiSupport.labeledValue("Status", draft.enabled() ? "On" : "Off",
+                    MenuUiSupport.labeledValue(t, t.tr("economycraft.common.status"), draft.enabled() ? t.tr("economycraft.common.on") : t.tr("economycraft.common.off"),
                             MenuUiSupport.LABEL_PRIMARY_COLOR))));
             container.setItem(CATEGORY, display);
 
-            container.setItem(NAME, MenuUiSupport.button(Items.NAME_TAG, "Name", ChatFormatting.AQUA,
-                    MenuUiSupport.hint("The name players see."),
-                    MenuUiSupport.labeledValue("Now", categoryDraftName(draft), MenuUiSupport.LABEL_PRIMARY_COLOR)));
+            container.setItem(NAME, MenuUiSupport.button(Items.NAME_TAG, t.tr("economycraft.admin.shop.category.name.name"), ChatFormatting.AQUA,
+                    MenuUiSupport.hint(t.tr("economycraft.admin.shop.category.name.desc")),
+                    MenuUiSupport.labeledValue(t, t.tr("economycraft.common.now"), categoryDraftName(draft), MenuUiSupport.LABEL_PRIMARY_COLOR)));
 
-            container.setItem(COLOR, MenuUiSupport.button(colorItem(effectiveColor()), "Color", effectiveColor(),
-                    MenuUiSupport.hint("The category name color."),
-                    MenuUiSupport.labeledValue("Now", draft.color() == null
-                                    ? "Default" : ShopDisplay.formatCategoryTitle(draft.color().name()),
+            container.setItem(COLOR, MenuUiSupport.button(colorItem(effectiveColor()), t.tr("economycraft.admin.shop.category.color.name"), effectiveColor(),
+                    MenuUiSupport.hint(t.tr("economycraft.admin.shop.category.color.desc")),
+                    MenuUiSupport.labeledValue(t, t.tr("economycraft.common.now"), draft.color() == null
+                                    ? t.tr("economycraft.admin.shop.default") : AdminShopTexts.colorName(t, draft.color()),
                             MenuUiSupport.LABEL_PRIMARY_COLOR)));
 
             ItemStack icon = categoryIcon(draft.key(), eco.getPrices(), viewer);
             icon.setCount(1);
-            icon.set(DataComponents.CUSTOM_NAME, Component.literal("Icon")
+            icon.set(DataComponents.CUSTOM_NAME, t.tr("economycraft.admin.shop.category.icon.name")
                     .withStyle(s -> s.withItalic(false).withBold(true).withColor(ChatFormatting.YELLOW)));
             List<Component> iconLore = new ArrayList<>();
-            iconLore.add(MenuUiSupport.hint("The item used on the category page."));
-            iconLore.add(MenuUiSupport.labeledValue("Now", draft.icon() == null ? "Default" : draft.icon(),
+            iconLore.add(MenuUiSupport.hint(t.tr("economycraft.admin.shop.category.icon.desc")));
+            iconLore.add(MenuUiSupport.labeledValue(t, t.tr("economycraft.common.now"), draft.icon() == null ? t.tr("economycraft.admin.shop.default") : Component.literal(draft.icon()),
                     MenuUiSupport.LABEL_PRIMARY_COLOR));
             if (draft.icon() != null) {
-                iconLore.add(MenuUiSupport.labeledValue("Right click", "Reset to default",
+                iconLore.add(MenuUiSupport.labeledValue(t, t.tr("economycraft.common.right_click"), t.tr("economycraft.admin.shop.reset_to_default"),
                         MenuUiSupport.LABEL_SECONDARY_COLOR));
             }
             icon.set(DataComponents.LORE, new ItemLore(iconLore));
@@ -738,35 +754,35 @@ public final class AdminShopUi {
 
             container.setItem(ENABLED, MenuUiSupport.button(
                     draft.enabled() ? ItemsCompat.limeStainedGlassPane() : ItemsCompat.redStainedGlassPane(),
-                    "Category Status", draft.enabled() ? ChatFormatting.GREEN : ChatFormatting.RED,
-                    MenuUiSupport.hint("Controls whether players can see and buy from it."),
-                    MenuUiSupport.labeledValue("Now", draft.enabled() ? "On" : "Off",
+                    t.tr("economycraft.admin.shop.category.status.name"), draft.enabled() ? ChatFormatting.GREEN : ChatFormatting.RED,
+                    MenuUiSupport.hint(t.tr("economycraft.admin.shop.category.status.desc")),
+                    MenuUiSupport.labeledValue(t, t.tr("economycraft.common.now"), draft.enabled() ? t.tr("economycraft.common.on") : t.tr("economycraft.common.off"),
                             MenuUiSupport.LABEL_PRIMARY_COLOR),
-                    MenuUiSupport.labeledValue("Click", draft.enabled() ? "Turn off" : "Turn on",
+                    MenuUiSupport.labeledValue(t, t.tr("economycraft.common.click"), draft.enabled() ? t.tr("economycraft.common.turn_off") : t.tr("economycraft.common.turn_on"),
                             MenuUiSupport.LABEL_SECONDARY_COLOR)));
 
-            container.setItem(DYNAMIC_PRICE, dynamicPriceToggleButton(draft.dynamicPriceEnabled(),
-                    "Whether buy prices here scale with the server economy."));
+            container.setItem(DYNAMIC_PRICE, dynamicPriceToggleButton(t, draft.dynamicPriceEnabled(),
+                    t.tr("economycraft.admin.shop.category.dynamic_desc")));
 
             Component deleteHint = "misc".equalsIgnoreCase(draft.key())
-                    ? MenuUiSupport.hint("The fallback category cannot be deleted.")
-                    : MenuUiSupport.hint("Moves its items to misc and disables buying them.");
-            container.setItem(DELETE, MenuUiSupport.button(ItemsCompat.redStainedGlassPane(), "Delete Category",
+                    ? MenuUiSupport.hint(t.tr("economycraft.admin.shop.category.delete.fallback"))
+                    : MenuUiSupport.hint(t.tr("economycraft.admin.shop.category.delete.desc"));
+            container.setItem(DELETE, MenuUiSupport.button(ItemsCompat.redStainedGlassPane(), t.tr("economycraft.admin.shop.category.delete.name"),
                     ChatFormatting.DARK_RED,
                     deleteHint));
 
-            container.setItem(BACK, MenuUiSupport.button(Items.BARRIER, "Back",
-                    ChatFormatting.DARK_RED, MenuUiSupport.hint("Changes are already saved.")));
+            container.setItem(BACK, MenuUiSupport.button(Items.BARRIER, t.tr("economycraft.common.button.back"),
+                    ChatFormatting.DARK_RED, MenuUiSupport.hint(t.tr("economycraft.admin.shop.already_saved"))));
             MenuUiSupport.fillBackground(container);
         }
 
         private void editIcon() {
-            ItemPickerUi.open(viewer, "Pick a category icon", ItemPickerUi.Source.INVENTORY_AND_ALL, null,
+            ItemPickerUi.open(viewer, t.tr("economycraft.admin.shop.category.icon.pick_title"), ItemPickerUi.Source.INVENTORY_AND_ALL, null,
                     (picker, choice) -> {
                         IdentifierCompat.Id id = IdentifierCompat.wrap(
                                 BuiltInRegistries.ITEM.getKey(choice.prototype().getItem()));
                         if (id == null) {
-                            picker.sendSystemMessage(MenuUiSupport.line("That item cannot be used as an icon.",
+                            picker.sendSystemMessage(MenuUiSupport.line(t.tr("economycraft.admin.shop.category.icon.error"),
                                     ChatFormatting.RED));
                             openCategoryEditor(picker, eco, origin, draft.key(), returnPage);
                             return;
@@ -784,13 +800,13 @@ public final class AdminShopUi {
             switch (slot) {
                 case NAME -> {
                     EconomySounds.click(viewer);
-                    TextInputUi.open(viewer, "Category name", categoryDraftName(draft), Items.NAME_TAG,
-                            "Use: ", "Type a name",
+                    TextInputUi.open(viewer, t.tr("economycraft.admin.shop.category.name.input_title"), categoryDraftName(draft), Items.NAME_TAG,
+                            v -> TextInputUi.useLabel(t, v), t.tr("economycraft.common.input.type_name"),
                             (p, text) -> updateCategory(p, eco, origin, draft.withName(text), returnPage));
                 }
                 case COLOR -> {
                     EconomySounds.click(viewer);
-                    MenuUiSupport.openMenu(viewer, "Category Color",
+                    MenuUiSupport.openMenu(viewer, t.tr("economycraft.admin.shop.category.color.title"),
                             (id, inv) -> new CategoryColorMenu(id, inv, viewer, eco, origin, draft, returnPage));
                 }
                 case ICON -> {
@@ -812,7 +828,7 @@ public final class AdminShopUi {
                 case DELETE -> {
                     if ("misc".equalsIgnoreCase(draft.key())) {
                         EconomySounds.failure(viewer);
-                        viewer.sendSystemMessage(MenuUiSupport.line("The misc category cannot be deleted.",
+                        viewer.sendSystemMessage(MenuUiSupport.line(t.tr("economycraft.admin.shop.category.delete.misc"),
                                 ChatFormatting.RED));
                         render();
                     } else {
@@ -835,6 +851,7 @@ public final class AdminShopUi {
         private static final int BACK = 18;
 
         private final ServerPlayer viewer;
+        private final Translator t;
         private final EconomyManager eco;
         private final Origin origin;
         private final CategoryDraft draft;
@@ -845,6 +862,7 @@ public final class AdminShopUi {
                           CategoryDraft draft, int returnPage) {
             super(MenuType.GENERIC_9x3, id);
             this.viewer = viewer;
+            this.t = Translations.of(viewer);
             this.eco = eco;
             this.origin = origin;
             this.draft = draft;
@@ -862,21 +880,21 @@ public final class AdminShopUi {
         private void render() {
             container.clearContent();
             boolean defaultSelected = draft.color() == null;
-            container.setItem(0, MenuUiSupport.button(Items.PAPER, "Default", defaultSelected
+            container.setItem(0, MenuUiSupport.button(Items.PAPER, t.tr("economycraft.admin.shop.default"), defaultSelected
                             ? ChatFormatting.GREEN : ChatFormatting.WHITE,
-                    defaultSelected ? MenuUiSupport.line("Currently selected", ChatFormatting.GREEN)
-                            : MenuUiSupport.hint("Use the built-in category color.")));
+                    defaultSelected ? MenuUiSupport.line(t.tr("economycraft.admin.shop.currently_selected"), ChatFormatting.GREEN)
+                            : MenuUiSupport.hint(t.tr("economycraft.admin.shop.category.color.default_desc"))));
 
             for (int i = 0; i < ShopDisplay.CATEGORY_COLORS.size(); i++) {
                 ChatFormatting color = ShopDisplay.CATEGORY_COLORS.get(i);
                 boolean selected = color == draft.color();
                 container.setItem(i + 1, MenuUiSupport.button(colorItem(color),
-                        ShopDisplay.formatCategoryTitle(color.name()), selected ? ChatFormatting.GREEN : color,
-                        selected ? MenuUiSupport.line("Currently selected", ChatFormatting.GREEN)
-                                : MenuUiSupport.hint("Click to use this color.")));
+                        AdminShopTexts.colorName(t, color), selected ? ChatFormatting.GREEN : color,
+                        selected ? MenuUiSupport.line(t.tr("economycraft.admin.shop.currently_selected"), ChatFormatting.GREEN)
+                                : MenuUiSupport.hint(t.tr("economycraft.admin.shop.category.color.click"))));
             }
 
-            container.setItem(BACK, MenuUiSupport.backButton());
+            container.setItem(BACK, MenuUiSupport.backButton(t));
             MenuUiSupport.fillBackground(container);
         }
 
@@ -908,25 +926,25 @@ public final class AdminShopUi {
 
     private static void confirmCategoryDelete(ServerPlayer player, EconomyManager eco, Origin origin,
                                               CategoryDraft draft, int returnPage) {
+        Translator t = Translations.of(player);
         int itemCount = eco.getPrices().categoryItemCount(draft.key());
         ItemStack subject = categoryIcon(draft.key(), eco.getPrices(), player);
         subject.set(DataComponents.CUSTOM_NAME, Component.literal(categoryDraftName(draft))
                 .withStyle(s -> s.withItalic(false).withBold(true).withColor(ChatFormatting.RED)));
         List<Component> lore = List.of(
-                MenuUiSupport.labeledValue("Items", String.valueOf(itemCount), MenuUiSupport.LABEL_PRIMARY_COLOR),
-                MenuUiSupport.line("The category and its subcategories will be deleted.", ChatFormatting.RED),
-                MenuUiSupport.hint("Every affected item moves to misc."),
-                MenuUiSupport.hint("Their buy prices will be set to 0."));
+                MenuUiSupport.labeledValue(t, t.tr("economycraft.admin.shop.items"), String.valueOf(itemCount), MenuUiSupport.LABEL_PRIMARY_COLOR),
+                MenuUiSupport.line(t.tr("economycraft.admin.shop.category.delete.warning1"), ChatFormatting.RED),
+                MenuUiSupport.hint(t.tr("economycraft.admin.shop.category.delete.warning2")),
+                MenuUiSupport.hint(t.tr("economycraft.admin.shop.category.delete.warning3")));
 
-        ConfirmUi.open(player, "Delete category?", subject, "Delete category", lore,
+        ConfirmUi.open(player, t.tr("economycraft.admin.shop.category.delete.title"), subject, t.tr("economycraft.admin.shop.category.delete.confirm"), lore,
                 p -> {
                     boolean ok = eco.getPrices().deleteCategory(draft.key());
                     if (ok) EconomySounds.click(p); else EconomySounds.failure(p);
                     p.sendSystemMessage(ok
-                            ? Component.literal("Deleted " + categoryDraftName(draft) + " and moved " + itemCount
-                                    + " item" + (itemCount == 1 ? "" : "s") + " to misc.")
+                            ? AdminShopTexts.categoryDeleted(Translations.of(p), categoryDraftName(draft), itemCount)
                                     .withStyle(ChatFormatting.GREEN)
-                            : MenuUiSupport.line("Could not write prices.json. Check the server log.",
+                            : MenuUiSupport.line(t.tr("economycraft.admin.error.prices_write"),
                                     ChatFormatting.RED));
                     openRoot(p, eco, origin, returnPage);
                 },
@@ -944,6 +962,7 @@ public final class AdminShopUi {
         private static final int BACK = 18;
 
         private final ServerPlayer viewer;
+        private final Translator t;
         private final EconomyManager eco;
         private final Origin origin;
         private final Draft draft;
@@ -954,6 +973,7 @@ public final class AdminShopUi {
                    @Nullable String returnCategory) {
             super(MenuType.GENERIC_9x3, id);
             this.viewer = viewer;
+            this.t = Translations.of(viewer);
             this.eco = eco;
             this.origin = origin;
             this.draft = draft;
@@ -971,51 +991,51 @@ public final class AdminShopUi {
         private void render() {
             container.clearContent();
 
-            List<Component> dynamicLines = dynamicPriceLines(eco, draft);
+            List<Component> dynamicLines = dynamicPriceLines(t, eco, draft);
 
             ItemStack display = draft.display().copy();
             display.setCount(1);
-            List<Component> lore = new ArrayList<>(draftLore(draft, dynamicLines));
+            List<Component> lore = new ArrayList<>(draftLore(t, draft, dynamicLines));
             lore.add(MenuUiSupport.italicHint(draft.key()));
             display.set(DataComponents.LORE, new ItemLore(lore));
             container.setItem(ITEM, display);
 
             List<Component> buyLore = new ArrayList<>();
-            buyLore.add(MenuUiSupport.hint("What players pay for one."));
+            buyLore.add(MenuUiSupport.hint(t.tr("economycraft.admin.shop.item.buy.desc")));
             if (!dynamicLines.isEmpty()) {
                 buyLore.addAll(dynamicLines);
             } else {
-                buyLore.add(MenuUiSupport.labeledValue("Now", draft.unitBuy() > 0
-                        ? EconomyCraft.formatMoney(draft.unitBuy()) : "not for sale", MenuUiSupport.LABEL_PRIMARY_COLOR));
+                buyLore.add(MenuUiSupport.labeledValue(t, t.tr("economycraft.common.now"), draft.unitBuy() > 0
+                        ? Component.literal(EconomyCraft.formatMoney(draft.unitBuy())) : t.tr("economycraft.admin.shop.not_for_sale"), MenuUiSupport.LABEL_PRIMARY_COLOR));
             }
-            buyLore.add(MenuUiSupport.italicHint("Set to 0 to hide it from the shop."));
-            container.setItem(BUY, MenuUiSupport.button(Items.GOLD_INGOT, "Buy Price", ChatFormatting.GOLD,
+            buyLore.add(MenuUiSupport.italicHint(t.tr("economycraft.admin.shop.item.buy.hint")));
+            container.setItem(BUY, MenuUiSupport.button(Items.GOLD_INGOT, t.tr("economycraft.admin.shop.item.buy.name"), ChatFormatting.GOLD,
                     buyLore.toArray(new Component[0])));
 
-            container.setItem(SELL, MenuUiSupport.button(Items.EMERALD, "Sell Price", ChatFormatting.GREEN,
-                    MenuUiSupport.hint("What players get for one."),
-                    MenuUiSupport.labeledValue("Now", draft.unitSell() > 0
-                            ? EconomyCraft.formatMoney(draft.unitSell()) : "not sellable", MenuUiSupport.LABEL_PRIMARY_COLOR),
-                    MenuUiSupport.italicHint("Set to 0 to stop players selling it.")));
+            container.setItem(SELL, MenuUiSupport.button(Items.EMERALD, t.tr("economycraft.admin.shop.item.sell.name"), ChatFormatting.GREEN,
+                    MenuUiSupport.hint(t.tr("economycraft.admin.shop.item.sell.desc")),
+                    MenuUiSupport.labeledValue(t, t.tr("economycraft.common.now"), draft.unitSell() > 0
+                            ? Component.literal(EconomyCraft.formatMoney(draft.unitSell())) : t.tr("economycraft.admin.shop.not_sellable"), MenuUiSupport.LABEL_PRIMARY_COLOR),
+                    MenuUiSupport.italicHint(t.tr("economycraft.admin.shop.item.sell.hint"))));
 
-            container.setItem(STACK, MenuUiSupport.button(Items.CHEST, "Bulk Amount", ChatFormatting.AQUA,
-                    MenuUiSupport.hint("How many a shift-click buys or sells."),
-                    MenuUiSupport.labeledValue("Now", String.valueOf(draft.stack()), MenuUiSupport.LABEL_PRIMARY_COLOR)));
+            container.setItem(STACK, MenuUiSupport.button(Items.CHEST, t.tr("economycraft.admin.shop.item.bulk.name"), ChatFormatting.AQUA,
+                    MenuUiSupport.hint(t.tr("economycraft.admin.shop.item.bulk.desc")),
+                    MenuUiSupport.labeledValue(t, t.tr("economycraft.common.now"), String.valueOf(draft.stack()), MenuUiSupport.LABEL_PRIMARY_COLOR)));
 
-            container.setItem(CATEGORY, MenuUiSupport.button(Items.BOOK, "Category", ChatFormatting.YELLOW,
-                    MenuUiSupport.hint("Which page of the shop it lives on."),
-                    MenuUiSupport.labeledValue("Now", draft.category(), MenuUiSupport.LABEL_PRIMARY_COLOR)));
+            container.setItem(CATEGORY, MenuUiSupport.button(Items.BOOK, t.tr("economycraft.admin.shop.label.category"), ChatFormatting.YELLOW,
+                    MenuUiSupport.hint(t.tr("economycraft.admin.shop.item.category.desc")),
+                    MenuUiSupport.labeledValue(t, t.tr("economycraft.common.now"), draft.category(), MenuUiSupport.LABEL_PRIMARY_COLOR)));
 
-            container.setItem(DYNAMIC_PRICE, dynamicPriceToggleButton(draft.dynamicPriceEnabled(),
-                    "Whether this item's buy price scales with the server economy."));
+            container.setItem(DYNAMIC_PRICE, dynamicPriceToggleButton(t, draft.dynamicPriceEnabled(),
+                    t.tr("economycraft.admin.shop.item.dynamic_desc")));
 
-            container.setItem(DELETE, MenuUiSupport.button(ItemsCompat.redStainedGlassPane(), "Remove",
+            container.setItem(DELETE, MenuUiSupport.button(ItemsCompat.redStainedGlassPane(), t.tr("economycraft.admin.shop.item.remove.name"),
                     ChatFormatting.DARK_RED,
-                    MenuUiSupport.hint("Takes it out of the shop."),
-                    MenuUiSupport.hint("Put it back from \"Removed items\".")));
+                    MenuUiSupport.hint(t.tr("economycraft.admin.shop.item.remove.desc1")),
+                    MenuUiSupport.hint(t.tr("economycraft.admin.shop.item.remove.desc2"))));
 
-            container.setItem(BACK, MenuUiSupport.button(Items.BARRIER, "Back",
-                    ChatFormatting.DARK_RED, MenuUiSupport.hint("Changes are already saved.")));
+            container.setItem(BACK, MenuUiSupport.button(Items.BARRIER, t.tr("economycraft.common.button.back"),
+                    ChatFormatting.DARK_RED, MenuUiSupport.hint(t.tr("economycraft.admin.shop.already_saved"))));
 
             MenuUiSupport.fillBackground(container);
         }
@@ -1041,28 +1061,28 @@ public final class AdminShopUi {
             switch (slot) {
                 case BUY -> {
                     EconomySounds.click(viewer);
-                    NumberInputUi.openMoney(viewer, "Buy price", draft.display(), "Buy price",
+                    NumberInputUi.openMoney(viewer, t.tr("economycraft.admin.shop.item.buy.input"), draft.display(), t.tr("economycraft.admin.shop.item.buy.input"),
                             draft.unitBuy(), 0, EconomyManager.ABSOLUTE_MAX_BALANCE,
                             (p, value) -> update(draft.withBuy(value)),
                             p -> openEditor(p, eco, origin, draft, returnCategory));
                 }
                 case SELL -> {
                     EconomySounds.click(viewer);
-                    NumberInputUi.openMoney(viewer, "Sell price", draft.display(), "Sell price",
+                    NumberInputUi.openMoney(viewer, t.tr("economycraft.admin.shop.item.sell.input"), draft.display(), t.tr("economycraft.admin.shop.item.sell.input"),
                             draft.unitSell(), 0, EconomyManager.ABSOLUTE_MAX_BALANCE,
                             (p, value) -> update(draft.withSell(value)),
                             p -> openEditor(p, eco, origin, draft, returnCategory));
                 }
                 case STACK -> {
                     EconomySounds.click(viewer);
-                    NumberInputUi.openCount(viewer, "Bulk amount", draft.display(), "Bulk amount",
+                    NumberInputUi.openCount(viewer, t.tr("economycraft.admin.shop.label.bulk_amount"), draft.display(), t.tr("economycraft.admin.shop.label.bulk_amount"),
                             draft.stack(), 1, 64,
                             (p, value) -> update(draft.withStack(value.intValue())),
                             p -> openEditor(p, eco, origin, draft, returnCategory));
                 }
                 case CATEGORY -> {
                     EconomySounds.click(viewer);
-                    MenuUiSupport.openMenu(viewer, "Pick a category",
+                    MenuUiSupport.openMenu(viewer, t.tr("economycraft.admin.shop.item.category.pick_title"),
                             (id, inv) -> new CategoryPickerMenu(id, inv, viewer, eco, origin, draft, returnCategory));
                 }
                 case DYNAMIC_PRICE -> {
@@ -1086,17 +1106,17 @@ public final class AdminShopUi {
 
     private static void confirmDelete(ServerPlayer player, EconomyManager eco, Origin origin, Draft draft,
                                       @Nullable String returnCategory) {
-        List<Component> lore = new ArrayList<>(draftLore(draft, dynamicPriceLines(eco, draft)));
-        lore.add(MenuUiSupport.line("Players will no longer see this item.", ChatFormatting.RED));
+        Translator t = Translations.of(player);
+        List<Component> lore = new ArrayList<>(draftLore(t, draft, dynamicPriceLines(t, eco, draft)));
+        lore.add(MenuUiSupport.line(t.tr("economycraft.admin.shop.item.remove.warning"), ChatFormatting.RED));
 
-        ConfirmUi.open(player, "Remove this item?", draft.display(), "Remove it", lore,
+        ConfirmUi.open(player, t.tr("economycraft.admin.shop.item.remove.title"), draft.display(), t.tr("economycraft.admin.shop.item.remove.confirm"), lore,
                 p -> {
                     boolean ok = eco.getPrices().remove(draft.key());
                     if (ok) EconomySounds.click(p); else EconomySounds.failure(p);
                     p.sendSystemMessage(ok
-                            ? Component.literal("Removed " + draft.display().getHoverName().getString()
-                                    + " from the shop.").withStyle(ChatFormatting.GREEN)
-                            : MenuUiSupport.line("Could not write prices.json. Check the server log.", ChatFormatting.RED));
+                            ? t.tr("economycraft.admin.shop.item.removed", Translations.itemName(draft.display())).withStyle(ChatFormatting.GREEN)
+                            : MenuUiSupport.line(t.tr("economycraft.admin.error.prices_write"), ChatFormatting.RED));
                     openList(p, eco, origin, returnCategory, null, 0);
                 },
                 p -> openEditor(p, eco, origin, draft, returnCategory));
@@ -1104,6 +1124,7 @@ public final class AdminShopUi {
 
     private static class CategoryPickerMenu extends CompatMenu {
         private final ServerPlayer viewer;
+        private final Translator t;
         private final EconomyManager eco;
         private final Origin origin;
         private final Draft draft;
@@ -1116,6 +1137,7 @@ public final class AdminShopUi {
                            @Nullable String returnCategory) {
             super(MenuType.GENERIC_9x6, id);
             this.viewer = viewer;
+            this.t = Translations.of(viewer);
             this.eco = eco;
             this.origin = origin;
             this.draft = draft;
@@ -1150,20 +1172,20 @@ public final class AdminShopUi {
                                 .withColor(current ? ChatFormatting.GREEN
                                         : ShopDisplay.getCategoryColor(eco.getPrices(), category, category))));
                 icon.set(DataComponents.LORE, new ItemLore(List.of(
-                        MenuUiSupport.labeledValue("Id", category, MenuUiSupport.LABEL_PRIMARY_COLOR),
-                        current ? MenuUiSupport.line("Currently selected", ChatFormatting.GREEN)
-                                : MenuUiSupport.labeledValue("Click", "Move item here", MenuUiSupport.LABEL_SECONDARY_COLOR))));
+                        MenuUiSupport.labeledValue(t, t.tr("economycraft.admin.shop.label.id"), category, MenuUiSupport.LABEL_PRIMARY_COLOR),
+                        current ? MenuUiSupport.line(t.tr("economycraft.admin.shop.currently_selected"), ChatFormatting.GREEN)
+                                : MenuUiSupport.labeledValue(t, t.tr("economycraft.common.click"), t.tr("economycraft.admin.shop.move_here"), MenuUiSupport.LABEL_SECONDARY_COLOR))));
                 container.setItem(i, icon);
             }
 
-            container.setItem(NAV, MenuUiSupport.backButton());
-            if (page > 0) container.setItem(NAV + 3, MenuUiSupport.prevPageButton());
-            container.setItem(NAV + 4, MenuUiSupport.pageIndicator(page, totalPages));
-            if (start + GRID_SLOTS < categories.size()) container.setItem(NAV + 5, MenuUiSupport.nextPageButton());
+            container.setItem(NAV, MenuUiSupport.backButton(t));
+            if (page > 0) container.setItem(NAV + 3, MenuUiSupport.prevPageButton(t));
+            container.setItem(NAV + 4, MenuUiSupport.pageIndicator(t, page, totalPages));
+            if (start + GRID_SLOTS < categories.size()) container.setItem(NAV + 5, MenuUiSupport.nextPageButton(t));
 
-            container.setItem(NAV + 8, MenuUiSupport.button(Items.NAME_TAG, "New category", ChatFormatting.AQUA,
-                    MenuUiSupport.hint("Type a name to create a new page."),
-                    MenuUiSupport.hint("Use blocks.wood for a sub-page.")));
+            container.setItem(NAV + 8, MenuUiSupport.button(Items.NAME_TAG, t.tr("economycraft.admin.shop.new_category.name"), ChatFormatting.AQUA,
+                    MenuUiSupport.hint(t.tr("economycraft.admin.shop.new_category.desc1")),
+                    MenuUiSupport.hint(t.tr("economycraft.admin.shop.new_category.desc2"))));
 
             MenuUiSupport.fillBackground(container);
         }
@@ -1199,7 +1221,7 @@ public final class AdminShopUi {
             if (slot == NAV + 5 && (page + 1) * GRID_SLOTS < categories.size()) { EconomySounds.page(viewer); page++; render(); return true; }
             if (slot == NAV + 8) {
                 EconomySounds.click(viewer);
-                TextInputUi.open(viewer, "New category", draft.category(), Items.NAME_TAG, "Use: ", "Type a name",
+                TextInputUi.open(viewer, t.tr("economycraft.admin.shop.new_category.name"), draft.category(), Items.NAME_TAG, v -> TextInputUi.useLabel(t, v), t.tr("economycraft.common.input.type_name"),
                         (p, text) -> choose(p, sanitize(text)));
                 return true;
             }

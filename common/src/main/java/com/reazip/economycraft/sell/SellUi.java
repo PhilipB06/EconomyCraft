@@ -7,6 +7,8 @@ import com.reazip.economycraft.EconomySources;
 import com.reazip.economycraft.HubUi;
 import com.reazip.economycraft.PriceRegistry;
 import com.reazip.economycraft.SellService;
+import com.reazip.economycraft.api.v1.Translations;
+import com.reazip.economycraft.api.v1.Translator;
 import com.reazip.economycraft.shop.ShopDisplay;
 import com.reazip.economycraft.util.ClickKind;
 import com.reazip.economycraft.util.CompatMenu;
@@ -18,7 +20,6 @@ import com.reazip.economycraft.util.TransactionItems;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.NonNullList;
 import net.minecraft.core.component.DataComponents;
-import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.SimpleContainer;
 import net.minecraft.world.entity.player.Inventory;
@@ -49,11 +50,12 @@ public final class SellUi {
 
     public static void open(ServerPlayer player, EconomyManager manager) {
         if (!MenuUiSupport.checkOrDeny(player, EconomyPermissions.checkCommand(player, Nodes.COMMAND_SELL))) return;
-        MenuUiSupport.openMenu(player, "Sell", (id, inv) -> new SellMenu(id, inv, player, manager));
+        MenuUiSupport.openMenu(player, SellTexts.title(Translations.of(player)), (id, inv) -> new SellMenu(id, inv, player, manager));
     }
 
     private static class SellMenu extends CompatMenu {
         private final ServerPlayer viewer;
+        private final Translator t;
         private final EconomyManager manager;
         private final PriceRegistry prices;
         private final SimpleContainer depositContainer = new SimpleContainer(DEPOSIT_SLOTS);
@@ -63,6 +65,7 @@ public final class SellUi {
         SellMenu(int id, Inventory inv, ServerPlayer viewer, EconomyManager manager) {
             super(MenuType.GENERIC_9x6, id);
             this.viewer = viewer;
+            this.t = Translations.of(viewer);
             this.manager = manager;
             this.prices = manager.getPrices();
 
@@ -173,28 +176,28 @@ public final class SellUi {
             navContainer.clearContent();
             navContainer.setItem(NAV_BALANCE, MenuUiSupport.createBalanceItem(viewer));
 
-            navContainer.setItem(NAV_HELP, MenuUiSupport.button(Items.BOOK, "How this works", ChatFormatting.YELLOW,
-                    MenuUiSupport.hint("Drop items in the slots above."),
-                    MenuUiSupport.hint("Nothing is sold until you confirm."),
-                    MenuUiSupport.hint("Closing gives everything back.")));
+            navContainer.setItem(NAV_HELP, MenuUiSupport.button(Items.BOOK, t.tr("economycraft.sell.help.name"), ChatFormatting.YELLOW,
+                    MenuUiSupport.hint(t.tr("economycraft.sell.help.line1")),
+                    MenuUiSupport.hint(t.tr("economycraft.sell.help.line2")),
+                    MenuUiSupport.hint(t.tr("economycraft.sell.help.line3"))));
 
-            navContainer.setItem(NAV_FILL, MenuUiSupport.button(Items.HOPPER, "Add everything sellable",
-                    ChatFormatting.AQUA, MenuUiSupport.hint("Pulls every sellable item from your inventory")));
+            navContainer.setItem(NAV_FILL, MenuUiSupport.button(Items.HOPPER, t.tr("economycraft.sell.fill.name"),
+                    ChatFormatting.AQUA, MenuUiSupport.hint(t.tr("economycraft.sell.fill.desc"))));
 
-            navContainer.setItem(NAV_SHULKER, MenuUiSupport.button(Items.SHULKER_BOX, "Shulker boxes",
+            navContainer.setItem(NAV_SHULKER, MenuUiSupport.button(Items.SHULKER_BOX, t.tr("economycraft.sell.shulker.name"),
                     ChatFormatting.LIGHT_PURPLE,
-                    MenuUiSupport.italicHint("Click to cycle"),
-                    MenuUiSupport.toggleOption("Don't accept filled shulkers", shulkerMode == ShulkerSellMode.DISALLOW),
-                    MenuUiSupport.toggleOption("Sell only contents", shulkerMode == ShulkerSellMode.CONTENTS_ONLY),
-                    MenuUiSupport.toggleOption("Sell everything incl. box", shulkerMode == ShulkerSellMode.EVERYTHING)));
+                    MenuUiSupport.italicHint(t.tr("economycraft.common.hint.click_to_cycle")),
+                    MenuUiSupport.toggleOption(t.tr("economycraft.sell.shulker.disallow"), shulkerMode == ShulkerSellMode.DISALLOW),
+                    MenuUiSupport.toggleOption(t.tr("economycraft.sell.shulker.contents_only"), shulkerMode == ShulkerSellMode.CONTENTS_ONLY),
+                    MenuUiSupport.toggleOption(t.tr("economycraft.sell.shulker.everything"), shulkerMode == ShulkerSellMode.EVERYTHING)));
 
-            navContainer.setItem(NAV_MENU, MenuUiSupport.button(Items.NETHER_STAR, "Main menu", ChatFormatting.YELLOW));
+            navContainer.setItem(NAV_MENU, MenuUiSupport.button(Items.NETHER_STAR, t.tr("economycraft.common.button.main_menu"), ChatFormatting.YELLOW));
 
             SellPreview preview = previewTotals();
-            navContainer.setItem(NAV_CONFIRM, MenuUiSupport.confirmButton("Confirm",
-                    MenuUiSupport.hint("Sells the items above"),
-                    MenuUiSupport.labeledValue("Items", String.valueOf(preview.count()), MenuUiSupport.LABEL_PRIMARY_COLOR),
-                    MenuUiSupport.labeledValue("Total", EconomyCraft.formatMoney(preview.total()), MenuUiSupport.LABEL_PRIMARY_COLOR)));
+            navContainer.setItem(NAV_CONFIRM, MenuUiSupport.confirmButton(t.tr("economycraft.common.button.confirm"),
+                    MenuUiSupport.hint(t.tr("economycraft.sell.confirm.desc")),
+                    MenuUiSupport.labeledValue(t, t.tr("economycraft.sell.confirm.items"), String.valueOf(preview.count()), MenuUiSupport.LABEL_PRIMARY_COLOR),
+                    MenuUiSupport.labeledValue(t, t.tr("economycraft.sell.confirm.total"), EconomyCraft.formatMoney(preview.total()), MenuUiSupport.LABEL_PRIMARY_COLOR)));
 
             MenuUiSupport.fillFooter(navContainer);
         }
@@ -233,7 +236,7 @@ public final class SellUi {
 
             if (moved == 0) {
                 EconomySounds.failure(viewer);
-                viewer.sendSystemMessage(MenuUiSupport.line("Nothing in your inventory can be sold.", ChatFormatting.RED));
+                viewer.sendSystemMessage(SellTexts.nothingSellable(t));
             } else {
                 EconomySounds.itemsStored(viewer);
             }
@@ -297,7 +300,7 @@ public final class SellUi {
         private void performSale(ServerPlayer player) {
             if (!EconomyConfig.get().selling.enabled) {
                 EconomySounds.failure(player);
-                player.sendSystemMessage(Component.literal("Selling is disabled.").withStyle(ChatFormatting.RED));
+                player.sendSystemMessage(SellTexts.disabled(t));
                 return;
             }
             SaleTotals totals = new SaleTotals();
@@ -327,32 +330,20 @@ public final class SellUi {
             if (totalSold > 0) {
                 EconomySounds.success(player);
                 long totalPayout = totals.orderPayout + totals.serverPayout;
-                player.sendSystemMessage(Component.literal("Successfully sold " + totalSold + " item" + (totalSold == 1 ? "" : "s") +
-                                " for " + EconomyCraft.formatMoneyChat(totalPayout) +
-                                (totals.orderGiven > 0 ? " (" + totals.orderGiven + " to open orders for a better price)" : "") + ".")
-                        .withStyle(ChatFormatting.GREEN));
+                player.sendSystemMessage(SellTexts.sold(t, totalSold, totalPayout, totals.orderGiven));
             }
 
             if (totals.limitBlocked > 0) {
                 long remaining = manager.getDailySellRemaining(player.getUUID());
-                player.sendSystemMessage(Component.literal(totals.limitBlocked + " item" + (totals.limitBlocked == 1 ? "" : "s") +
-                                " was not sold: daily sell limit reached" +
-                                (remaining > 0 ? " (" + EconomyCraft.formatMoneyChat(remaining) + " left today)." : "."))
-                        .withStyle(ChatFormatting.RED));
+                player.sendSystemMessage(SellTexts.limitBlocked(t, totals.limitBlocked, remaining));
             }
 
             if (totals.balanceBlocked > 0) {
-                player.sendSystemMessage(Component.literal(totals.balanceBlocked + " item"
-                                + (totals.balanceBlocked == 1 ? " was" : "s were")
-                                + " not sold: your balance is too high to receive the payout.")
-                        .withStyle(ChatFormatting.RED));
+                player.sendSystemMessage(SellTexts.balanceBlocked(t, totals.balanceBlocked));
             }
 
             if (totals.shulkerBoxesKept > 0) {
-                player.sendSystemMessage(Component.literal(totals.shulkerBoxesKept + " shulker box"
-                                + (totals.shulkerBoxesKept == 1 ? " was" : "es were")
-                                + " not sold: it still has unsellable contents.")
-                        .withStyle(ChatFormatting.RED));
+                player.sendSystemMessage(SellTexts.shulkerBoxesKept(t, totals.shulkerBoxesKept));
             }
 
             if (totalSold == 0) {
@@ -376,7 +367,7 @@ public final class SellUi {
                         cycleShulkerMode();
                     } else if (navSlot == NAV_MENU) {
                         EconomySounds.click((ServerPlayer) player);
-                        ((ServerPlayer) player).closeContainer();
+                        MenuUiSupport.close((ServerPlayer) player);
                         HubUi.open((ServerPlayer) player);
                     }
                 }
@@ -400,8 +391,7 @@ public final class SellUi {
         private void rejectUnsellable(Player player, ItemStack stack) {
             if (player instanceof ServerPlayer sp) {
                 EconomySounds.failure(sp);
-                sp.sendSystemMessage(Component.literal(stack.getHoverName().getString() + " cannot be sold.")
-                        .withStyle(ChatFormatting.RED));
+                sp.sendSystemMessage(SellTexts.cannotBeSold(t, Translations.itemName(stack)));
             }
         }
 

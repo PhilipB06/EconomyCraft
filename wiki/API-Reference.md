@@ -233,9 +233,53 @@ public interface ListenerRegistration extends AutoCloseable {
 
 ---
 
+## Translations
+
+```java
+public final class Translations {
+    public static final String FALLBACK_LANGUAGE = "en_us";
+    public static final String LANGUAGE_NAME_KEY = "economycraft.language.name";
+
+    public static void registerNamespace(String namespace, Class<?> owner);
+
+    public static Translator of(ServerPlayer player);
+    public static Translator of(CommandSourceStack source);
+    public static Translator ofLanguage(String language);
+    public static Translator serverDefault();
+
+    public static String languageOf(ServerPlayer player);
+    public static String defaultLanguage();
+    public static String forcedLanguage();
+    public static String languageName(String language);
+    public static Set<String> languages();
+
+    public static Component itemName(ItemStack stack);
+    public static Component plainName(Component name);
+}
+```
+
+`forcedLanguage()` returns `""` when `language.force_language` is off. See [Translations](https://github.com/PhilipB06/EconomyCraft/wiki/Translations) for how to use them.
+
+## Translator
+
+```java
+public final class Translator {
+    public String language();
+    public boolean has(String key);
+
+    public MutableComponent tr(String key, Object... args);
+    public MutableComponent plural(String key, long count, Object... args);
+
+    public String string(String key, Object... args);
+    public String pluralString(String key, long count, Object... args);
+}
+```
+
+---
+
 ## General contract
 
-- All calls are server-thread-only.
+- All calls are server-thread-only, except `Translations` and `Translator`.
 - UUID arguments support offline players.
 - Calling mods handle their own permissions.
 - Normal absent values use `Optional`, `OptionalLong` or an empty immutable list instead of `null`.
