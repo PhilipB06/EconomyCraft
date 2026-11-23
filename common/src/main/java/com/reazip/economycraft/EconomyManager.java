@@ -739,7 +739,16 @@ public class EconomyManager {
 
     public void removePlayer(UUID id) {
         requireServerThread();
+        auctions.removeAllFor(id);
+        orders.removeAllFor(id);
+        deliveries.removeAll(id);
+        notifications.clear(id);
+        lastDaily.remove(id);
+        dailySells.remove(id);
+        stats.remove(id);
         balanceMutations.delete(id);
+        updateLeaderboard();
+        save();
     }
 
     public int resetAllBalances() {

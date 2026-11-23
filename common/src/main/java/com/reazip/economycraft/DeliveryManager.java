@@ -61,6 +61,10 @@ public final class DeliveryManager {
         if (removed) save();
     }
 
+    public void removeAll(UUID player) {
+        if (deliveries.remove(player) != null) save();
+    }
+
     public boolean hasDeliveries(UUID player) {
         List<ItemStack> list = deliveries.get(player);
         return list != null && !list.isEmpty();

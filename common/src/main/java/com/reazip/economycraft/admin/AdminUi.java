@@ -94,7 +94,7 @@ public final class AdminUi {
                         MenuUiSupport.line(t.tr("economycraft.admin.reset.desc2"), ChatFormatting.RED)));
             }
 
-            container.setItem(BACK, MenuUiSupport.button(Items.NETHER_STAR, t.tr("economycraft.common.button.main_menu"), ChatFormatting.YELLOW));
+            container.setItem(BACK, MenuUiSupport.mainMenuButton(t));
 
             MenuUiSupport.fillBackground(container);
         }

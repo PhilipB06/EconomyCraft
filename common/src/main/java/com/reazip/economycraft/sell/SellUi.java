@@ -39,7 +39,7 @@ public final class SellUi {
     private static final int NAV_SHULKER = 2;
     private static final int NAV_FILL = 3;
     private static final int NAV_HELP = 4;
-    private static final int NAV_MENU = 5;
+    private static final int NAV_MENU = 7;
     private static final int NAV_CONFIRM = 8;
     private static final int NAV_ROW_SLOTS = 9;
     private static final int NAV_ROW_END = DEPOSIT_SLOTS + NAV_ROW_SLOTS;
@@ -174,7 +174,7 @@ public final class SellUi {
 
         private void renderNavRow() {
             navContainer.clearContent();
-            navContainer.setItem(NAV_BALANCE, MenuUiSupport.createBalanceItem(viewer));
+            navContainer.setItem(NAV_BALANCE, MenuUiSupport.createSellingBalanceItem(viewer));
 
             navContainer.setItem(NAV_HELP, MenuUiSupport.button(Items.BOOK, t.tr("economycraft.sell.help.name"), ChatFormatting.YELLOW,
                     MenuUiSupport.hint(t.tr("economycraft.sell.help.line1")),
@@ -191,7 +191,7 @@ public final class SellUi {
                     MenuUiSupport.toggleOption(t.tr("economycraft.sell.shulker.contents_only"), shulkerMode == ShulkerSellMode.CONTENTS_ONLY),
                     MenuUiSupport.toggleOption(t.tr("economycraft.sell.shulker.everything"), shulkerMode == ShulkerSellMode.EVERYTHING)));
 
-            navContainer.setItem(NAV_MENU, MenuUiSupport.button(Items.NETHER_STAR, t.tr("economycraft.common.button.main_menu"), ChatFormatting.YELLOW));
+            navContainer.setItem(NAV_MENU, MenuUiSupport.mainMenuButton(t));
 
             SellPreview preview = previewTotals();
             navContainer.setItem(NAV_CONFIRM, MenuUiSupport.confirmButton(t.tr("economycraft.common.button.confirm"),

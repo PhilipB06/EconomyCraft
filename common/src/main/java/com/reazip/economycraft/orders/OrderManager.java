@@ -64,6 +64,17 @@ public class OrderManager {
         return r;
     }
 
+    public int removeAllFor(UUID player) {
+        int removed = 0;
+        for (OrderRequest request : getRequests()) {
+            if (player.equals(request.requester) && requests.remove(request.id) != null) removed++;
+        }
+        limitOverrides.set(player, null);
+        if (removed > 0) notifyListeners();
+        save();
+        return removed;
+    }
+
     private void putAndPersist(OrderRequest request) {
         requests.put(request.id, request);
         notifyListeners();

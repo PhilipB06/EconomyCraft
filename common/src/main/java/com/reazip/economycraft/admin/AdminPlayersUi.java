@@ -11,7 +11,6 @@ import com.reazip.economycraft.util.ConfirmUi;
 import com.reazip.economycraft.util.EconomyPermissions;
 import com.reazip.economycraft.util.EconomyPermissions.Nodes;
 import com.reazip.economycraft.util.EconomySounds;
-import com.reazip.economycraft.util.ItemsCompat;
 import com.reazip.economycraft.util.MenuUiSupport;
 import com.reazip.economycraft.util.NumberInputUi;
 import com.reazip.economycraft.util.PlayerPickerUi;
@@ -36,13 +35,13 @@ public final class AdminPlayersUi {
     private AdminPlayersUi() {}
 
     private static final int TARGET = 4;
-    private static final int MAX_ORDERS = 9;
-    private static final int GIVE = 10;
-    private static final int TAKE = 12;
-    private static final int TRANSACTIONS = 13;
-    private static final int SET = 14;
-    private static final int WIPE = 16;
-    private static final int MAX_AUCTIONS = 17;
+    private static final int MAX_AUCTIONS = 9;
+    private static final int MAX_ORDERS = 10;
+    private static final int GIVE = 12;
+    private static final int SET = 13;
+    private static final int TAKE = 14;
+    private static final int TRANSACTIONS = 16;
+    private static final int WIPE = 17;
     private static final int BACK = 18;
 
     public static void open(ServerPlayer player, EconomyManager eco) {
@@ -114,7 +113,7 @@ public final class AdminPlayersUi {
                             limitLabel(t, orderOverride, EconomyConfig.get().orders.maxActivePerPlayer),
                             MenuUiSupport.LABEL_PRIMARY_COLOR),
                     MenuUiSupport.labeledValue(t, t.tr("economycraft.common.click"), t.tr("economycraft.admin.players.limit.set"), MenuUiSupport.LABEL_SECONDARY_COLOR),
-                    MenuUiSupport.labeledValue(t, t.tr("economycraft.admin.right_click"), t.tr("economycraft.admin.players.limit.use_default"), MenuUiSupport.LABEL_SECONDARY_COLOR)));
+                    MenuUiSupport.labeledValue(t, t.tr("economycraft.common.right_click"), t.tr("economycraft.admin.players.limit.use_default"), MenuUiSupport.LABEL_SECONDARY_COLOR)));
 
             container.setItem(GIVE, MenuUiSupport.button(Items.EMERALD, t.tr("economycraft.admin.players.give.name"), ChatFormatting.GREEN,
                     MenuUiSupport.hint(t.tr("economycraft.admin.players.give.desc"))));
@@ -124,7 +123,7 @@ public final class AdminPlayersUi {
                     MenuUiSupport.hint(t.tr("economycraft.admin.players.transactions.desc"))));
             container.setItem(SET, MenuUiSupport.button(Items.GOLD_INGOT, t.tr("economycraft.admin.players.set.name"), ChatFormatting.GOLD,
                     MenuUiSupport.hint(t.tr("economycraft.admin.players.set.desc"))));
-            container.setItem(WIPE, MenuUiSupport.button(ItemsCompat.redStainedGlassPane(), t.tr("economycraft.admin.players.remove.name"),
+            container.setItem(WIPE, MenuUiSupport.button(Items.TNT, t.tr("economycraft.admin.players.remove.name"),
                     ChatFormatting.DARK_RED,
                     MenuUiSupport.hint(t.tr("economycraft.admin.players.remove.desc1")),
                     MenuUiSupport.hint(t.tr("economycraft.admin.players.remove.desc2"))));
@@ -136,10 +135,9 @@ public final class AdminPlayersUi {
                             limitLabel(t, auctionOverride, EconomyConfig.get().auction.maxActivePerPlayer),
                             MenuUiSupport.LABEL_PRIMARY_COLOR),
                     MenuUiSupport.labeledValue(t, t.tr("economycraft.common.click"), t.tr("economycraft.admin.players.limit.set"), MenuUiSupport.LABEL_SECONDARY_COLOR),
-                    MenuUiSupport.labeledValue(t, t.tr("economycraft.admin.right_click"), t.tr("economycraft.admin.players.limit.use_default"), MenuUiSupport.LABEL_SECONDARY_COLOR)));
+                    MenuUiSupport.labeledValue(t, t.tr("economycraft.common.right_click"), t.tr("economycraft.admin.players.limit.use_default"), MenuUiSupport.LABEL_SECONDARY_COLOR)));
 
-            container.setItem(BACK, MenuUiSupport.button(Items.BARRIER, t.tr("economycraft.common.button.back"),
-                    ChatFormatting.DARK_RED, MenuUiSupport.hint(t.tr("economycraft.admin.players.back_hint"))));
+            container.setItem(BACK, MenuUiSupport.backButton(t, t.tr("economycraft.admin.players.back_hint")));
             MenuUiSupport.fillBackground(container);
         }
 
@@ -166,9 +164,9 @@ public final class AdminPlayersUi {
                     } else {
                         Integer override = eco.getOrders().getLimitOverride(target.id());
                         long initial = override != null ? override : EconomyConfig.get().orders.maxActivePerPlayer;
-                        NumberInputUi.open(viewer, t.tr("economycraft.admin.players.max_orders.title", target.name()), subject(), t.tr("economycraft.admin.players.max_orders.label"),
+                        NumberInputUi.openWhole(viewer, t.tr("economycraft.admin.players.max_orders.title", target.name()), subject(), t.tr("economycraft.admin.players.max_orders.label"),
                                 initial, 0, Integer.MAX_VALUE, new int[]{100, 10, 5, 1}, value -> describeLimit(t, value),
-                                t.tr("economycraft.common.button.confirm"), null,
+                                t.tr("economycraft.admin.settings.max_active_orders_per_player.extra"),
                                 (p, value) -> {
                                     eco.getOrders().setLimitOverride(target.id(), value.intValue());
                                     announce(p, t.tr("economycraft.admin.players.max_orders.set", target.name(), describeLimit(t, value)));
@@ -185,9 +183,9 @@ public final class AdminPlayersUi {
                     } else {
                         Integer override = eco.getAuctions().getLimitOverride(target.id());
                         long initial = override != null ? override : EconomyConfig.get().auction.maxActivePerPlayer;
-                        NumberInputUi.open(viewer, t.tr("economycraft.admin.players.max_auctions.title", target.name()), subject(), t.tr("economycraft.admin.players.max_auctions.label"),
+                        NumberInputUi.openWhole(viewer, t.tr("economycraft.admin.players.max_auctions.title", target.name()), subject(), t.tr("economycraft.admin.players.max_auctions.label"),
                                 initial, 0, Integer.MAX_VALUE, new int[]{100, 10, 5, 1}, value -> describeLimit(t, value),
-                                t.tr("economycraft.common.button.confirm"), null,
+                                t.tr("economycraft.admin.settings.max_active_auctions_per_player.extra"),
                                 (p, value) -> {
                                     eco.getAuctions().setLimitOverride(target.id(), value.intValue());
                                     announce(p, t.tr("economycraft.admin.players.max_auctions.set", target.name(), describeLimit(t, value)));

@@ -63,6 +63,23 @@ public final class NumberInputUi {
                 confirmLabel, confirmLore, onConfirm, onCancel);
     }
 
+    public static void openMoney(ServerPlayer player, Component title, ItemStack subject, Component label,
+                                 long initial, long min, long max, String zeroValue, Component zeroNote,
+                                 BiConsumer<ServerPlayer, Long> onConfirm, Consumer<ServerPlayer> onCancel) {
+        open(player, title, subject, label, initial, min, max, MONEY_STEPS,
+                v -> v == 0 ? zeroValue : EconomyCraft.formatMoney(v), EconomyCraft::formatMoney, zeroNote,
+                confirm(player), null, WHOLE, onConfirm, onCancel);
+    }
+
+    public static void openWhole(ServerPlayer player, Component title, ItemStack subject, Component label,
+                                 long initial, long min, long max, int[] steps, LongFunction<String> format,
+                                 @Nullable Component zeroNote,
+                                 BiConsumer<ServerPlayer, Long> onConfirm, Consumer<ServerPlayer> onCancel) {
+        LongFunction<String> bounds = zeroNote == null ? format : v -> v == 0 ? "0" : format.apply(v);
+        open(player, title, subject, label, initial, min, max, steps, format, bounds, zeroNote,
+                confirm(player), null, WHOLE, onConfirm, onCancel);
+    }
+
     public static void openCount(ServerPlayer player, Component title, ItemStack subject, Component label,
                                  long initial, long min, long max,
                                  BiConsumer<ServerPlayer, Long> onConfirm, Consumer<ServerPlayer> onCancel) {
@@ -80,7 +97,8 @@ public final class NumberInputUi {
     public static void openDecimal(ServerPlayer player, Component title, ItemStack subject, Component label,
                                    long initialHundredths, long minHundredths, long maxHundredths, String unit,
                                    BiConsumer<ServerPlayer, Long> onConfirm, Consumer<ServerPlayer> onCancel) {
-        open(player, title, subject, label, initialHundredths, minHundredths, maxHundredths, DECIMAL_STEPS, v -> formatHundredths(v) + unit,
+        LongFunction<String> format = v -> formatHundredths(v) + unit;
+        open(player, title, subject, label, initialHundredths, minHundredths, maxHundredths, DECIMAL_STEPS, format, format, null,
                 confirm(player), null, new Input(NumberInputUi::formatHundredths, text -> parseHundredths(text, unit)),
                 onConfirm, onCancel);
     }
@@ -89,67 +107,19 @@ public final class NumberInputUi {
                             long initial, long min, long max, int[] steps, LongFunction<String> format,
                             Component confirmLabel, @Nullable LongFunction<List<Component>> confirmLore,
                             BiConsumer<ServerPlayer, Long> onConfirm, Consumer<ServerPlayer> onCancel) {
-        open(player, title, subject, label, initial, min, max, steps, format, confirmLabel, confirmLore,
+        open(player, title, subject, label, initial, min, max, steps, format, format, null, confirmLabel, confirmLore,
                 WHOLE, onConfirm, onCancel);
-    }
-
-    @Deprecated
-    public static void openMoney(ServerPlayer player, String title, ItemStack subject, String label,
-                                 long initial, long min, long max,
-                                 BiConsumer<ServerPlayer, Long> onConfirm, Consumer<ServerPlayer> onCancel) {
-        openMoney(player, Component.literal(title), subject, Component.literal(label), initial, min, max, onConfirm, onCancel);
-    }
-
-    @Deprecated
-    public static void openMoney(ServerPlayer player, String title, ItemStack subject, String label,
-                                 long initial, long min, long max, String confirmLabel,
-                                 @Nullable LongFunction<List<Component>> confirmLore,
-                                 BiConsumer<ServerPlayer, Long> onConfirm, Consumer<ServerPlayer> onCancel) {
-        openMoney(player, Component.literal(title), subject, Component.literal(label), initial, min, max,
-                Component.literal(confirmLabel), confirmLore, onConfirm, onCancel);
-    }
-
-    @Deprecated
-    public static void openCount(ServerPlayer player, String title, ItemStack subject, String label,
-                                 long initial, long min, long max,
-                                 BiConsumer<ServerPlayer, Long> onConfirm, Consumer<ServerPlayer> onCancel) {
-        openCount(player, Component.literal(title), subject, Component.literal(label), initial, min, max, onConfirm, onCancel);
-    }
-
-    @Deprecated
-    public static void openCount(ServerPlayer player, String title, ItemStack subject, String label,
-                                 long initial, long min, long max, String confirmLabel,
-                                 @Nullable LongFunction<List<Component>> confirmLore,
-                                 BiConsumer<ServerPlayer, Long> onConfirm, Consumer<ServerPlayer> onCancel) {
-        openCount(player, Component.literal(title), subject, Component.literal(label), initial, min, max,
-                Component.literal(confirmLabel), confirmLore, onConfirm, onCancel);
-    }
-
-    @Deprecated
-    public static void openDecimal(ServerPlayer player, String title, ItemStack subject, String label,
-                                   long initialHundredths, long minHundredths, long maxHundredths, String unit,
-                                   BiConsumer<ServerPlayer, Long> onConfirm, Consumer<ServerPlayer> onCancel) {
-        openDecimal(player, Component.literal(title), subject, Component.literal(label),
-                initialHundredths, minHundredths, maxHundredths, unit, onConfirm, onCancel);
-    }
-
-    @Deprecated
-    public static void open(ServerPlayer player, String title, ItemStack subject, String label,
-                            long initial, long min, long max, int[] steps, LongFunction<String> format,
-                            String confirmLabel, @Nullable LongFunction<List<Component>> confirmLore,
-                            BiConsumer<ServerPlayer, Long> onConfirm, Consumer<ServerPlayer> onCancel) {
-        open(player, Component.literal(title), subject, Component.literal(label), initial, min, max, steps, format,
-                Component.literal(confirmLabel), confirmLore, onConfirm, onCancel);
     }
 
     private static void open(ServerPlayer player, Component title, ItemStack subject, Component label,
                              long initial, long min, long max, int[] steps, LongFunction<String> format,
+                             LongFunction<String> bounds, @Nullable Component note,
                              Component confirmLabel, @Nullable LongFunction<List<Component>> confirmLore,
                              Input input,
                              BiConsumer<ServerPlayer, Long> onConfirm, Consumer<ServerPlayer> onCancel) {
         Translator t = Translations.of(player);
         MenuUiSupport.openMenu(player, title, (id, inv) ->
-                new NumberMenu(id, inv, t, subject, label, initial, min, max, steps, format,
+                new NumberMenu(id, inv, t, title, subject, label, initial, min, max, steps, format, bounds, note,
                         confirmLabel, confirmLore, input, onConfirm, onCancel));
     }
 
@@ -169,12 +139,15 @@ public final class NumberInputUi {
 
     private static class NumberMenu extends CompatMenu {
         private final Translator t;
+        private final Component title;
         private final ItemStack subject;
         private final Component label;
         private final long min;
         private final long max;
         private final int[] steps;
         private final LongFunction<String> format;
+        private final LongFunction<String> bounds;
+        @Nullable private final Component note;
         private final Component confirmLabel;
         @Nullable private final LongFunction<List<Component>> confirmLore;
         private final Input input;
@@ -183,18 +156,22 @@ public final class NumberInputUi {
         private final SimpleContainer container = new SimpleContainer(GRID_SLOTS);
         private long value;
 
-        NumberMenu(int id, Inventory inv, Translator t, ItemStack subject, Component label, long initial, long min, long max,
-                   int[] steps, LongFunction<String> format, Component confirmLabel,
+        NumberMenu(int id, Inventory inv, Translator t, Component title, ItemStack subject, Component label,
+                   long initial, long min, long max, int[] steps, LongFunction<String> format,
+                   LongFunction<String> bounds, @Nullable Component note, Component confirmLabel,
                    @Nullable LongFunction<List<Component>> confirmLore, Input input,
                    BiConsumer<ServerPlayer, Long> onConfirm, Consumer<ServerPlayer> onCancel) {
             super(MenuType.GENERIC_9x3, id);
             this.t = t;
+            this.title = title;
             this.subject = subject == null || subject.isEmpty() ? new ItemStack(Items.PAPER) : subject.copy();
             this.label = label;
             this.min = min;
             this.max = max;
             this.steps = steps;
             this.format = format;
+            this.bounds = bounds;
+            this.note = note;
             this.confirmLabel = confirmLabel;
             this.confirmLore = confirmLore;
             this.input = input;
@@ -226,8 +203,9 @@ public final class NumberInputUi {
             List<Component> lore = new ArrayList<>();
             lore.add(MenuUiSupport.labeledValue(t, label, format.apply(value), MenuUiSupport.LABEL_PRIMARY_COLOR));
             lore.add(MenuUiSupport.hint(max == NO_MAX
-                    ? t.tr("economycraft.input.number.allowed_min", format.apply(min))
-                    : t.tr("economycraft.input.number.allowed", format.apply(min), format.apply(max))));
+                    ? t.tr("economycraft.input.number.allowed_min", bounds.apply(min))
+                    : t.tr("economycraft.input.number.allowed", bounds.apply(min), bounds.apply(max))));
+            if (note != null) lore.add(MenuUiSupport.italicHint(note));
             display.set(DataComponents.CUSTOM_NAME, Component.literal(format.apply(value))
                     .withStyle(s -> s.withItalic(false).withBold(true).withColor(ChatFormatting.YELLOW)));
             display.set(DataComponents.LORE, new ItemLore(lore));
@@ -285,7 +263,7 @@ public final class NumberInputUi {
                                 p.sendSystemMessage(MenuUiSupport.line(t.tr("economycraft.input.number.not_a_number", text), ChatFormatting.RED));
                             }
                             long next = parsed == null ? value : Math.clamp(parsed, min, max);
-                            open(p, t.tr("economycraft.input.number.set_title", label), subject, label, next, min, max, steps, format,
+                            open(p, title, subject, label, next, min, max, steps, format, bounds, note,
                                     confirmLabel, confirmLore, input, onConfirm, onCancel);
                         });
                 return true;

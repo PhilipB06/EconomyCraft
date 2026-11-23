@@ -116,7 +116,7 @@ public final class AdminSettingsUi {
         STANDALONE_ADMIN(Category.COMMANDS, false),
         SHOP(Category.SHOP, false),
         SELL(Category.SHOP, false),
-        DAILY_SELL_LIMIT(Category.SHOP, false),
+        DAILY_SELL_LIMIT(Category.SHOP, true),
         WORTH(Category.SHOP, false),
         DYNAMIC_PRICES(Category.DYNAMIC_PRICES, false),
         DYNAMIC_PRICE_MIN_MULT(Category.DYNAMIC_PRICES, false),
@@ -380,7 +380,7 @@ public final class AdminSettingsUi {
                     MenuUiSupport.labeledValue(t, t.tr("economycraft.common.now"), current, MenuUiSupport.LABEL_PRIMARY_COLOR),
                     MenuUiSupport.labeledValue(t, t.tr("economycraft.common.click"), t.tr("economycraft.admin.settings.language.next"),
                             MenuUiSupport.LABEL_SECONDARY_COLOR),
-                    MenuUiSupport.labeledValue(t, t.tr("economycraft.admin.right_click"), t.tr("economycraft.admin.settings.language.previous"),
+                    MenuUiSupport.labeledValue(t, t.tr("economycraft.common.right_click"), t.tr("economycraft.admin.settings.language.previous"),
                             MenuUiSupport.LABEL_SECONDARY_COLOR));
         }
 
@@ -439,9 +439,8 @@ public final class AdminSettingsUi {
 
         private void editWhole(Setting setting, long current, long min, int[] steps, LongFunction<String> format, Item icon,
                                java.util.function.LongConsumer apply, boolean refreshPrices) {
-            NumberInputUi.open(viewer, setting.label(t), new ItemStack(icon), setting.label(t), current,
-                    min, Integer.MAX_VALUE, steps, format,
-                    t.tr("economycraft.common.button.confirm"), null,
+            NumberInputUi.openWhole(viewer, setting.label(t), new ItemStack(icon), setting.label(t), current,
+                    min, Integer.MAX_VALUE, steps, format, setting.hasExtra ? setting.extra(t) : null,
                     (p, next) -> {
                         apply.accept(next);
                         save(p);
@@ -515,8 +514,14 @@ public final class AdminSettingsUi {
                         Items.GOLD_BLOCK, v -> EconomyConfig.get().economy.maxBalance = v);
                 case DAILY_REWARD -> editMoney(setting, config.economy.dailyReward, 0, Items.CLOCK,
                         v -> EconomyConfig.get().economy.dailyReward = v);
-                case DAILY_SELL_LIMIT -> editMoney(setting, config.selling.dailyLimit, 0, Items.HOPPER,
-                        v -> EconomyConfig.get().selling.dailyLimit = v);
+                case DAILY_SELL_LIMIT -> NumberInputUi.openMoney(viewer, setting.label(t), new ItemStack(Items.HOPPER), setting.label(t),
+                        config.selling.dailyLimit, 0, EconomyManager.maxBalance(),
+                        t.string("economycraft.admin.settings.no_limit"), setting.extra(t),
+                        (p, next) -> {
+                            EconomyConfig.get().selling.dailyLimit = next;
+                            reopenAfterSave(p);
+                        },
+                        p -> open(p, eco, category));
                 case TAX_RATE -> editPercent(setting, config.economy.taxRate, Items.PAPER,
                         v -> EconomyConfig.get().economy.taxRate = v);
                 case SEPARATOR -> TextInputUi.open(viewer, t.tr("economycraft.admin.settings.separator.title"),

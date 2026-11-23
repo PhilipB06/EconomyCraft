@@ -30,24 +30,12 @@ public final class TextInputUi {
                 t.tr("economycraft.input.text.placeholder.search"), onSearch);
     }
 
-    @Deprecated
-    public static void openSearch(ServerPlayer player, String title, BiConsumer<ServerPlayer, String> onSearch) {
-        openSearch(player, Component.literal(title), onSearch);
-    }
-
     public static void open(ServerPlayer player, Component title, String initial, Item icon,
                             Function<String, Component> confirmLabel, Component placeholder,
                             BiConsumer<ServerPlayer, String> onConfirm) {
         Translator t = Translations.of(player);
         MenuUiSupport.openMenu(player, title, (id, inv) ->
                 new InputMenu(id, inv, t, initial, icon, confirmLabel, placeholder, onConfirm));
-    }
-
-    @Deprecated
-    public static void open(ServerPlayer player, String title, String initial, Item icon,
-                            String confirmPrefix, String placeholder, BiConsumer<ServerPlayer, String> onConfirm) {
-        open(player, Component.literal(title), initial, icon, value -> Component.literal(confirmPrefix + value),
-                Component.literal(placeholder), onConfirm);
     }
 
     public static Component useLabel(Translator t, String value) {

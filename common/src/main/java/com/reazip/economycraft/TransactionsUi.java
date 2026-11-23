@@ -256,8 +256,8 @@ public final class TransactionsUi {
             }
 
             if (entries.isEmpty()) {
-                container.setItem(Math.min(4, itemsPerPage - 1), MenuUiSupport.button(Items.BOOK, t.tr("economycraft.transactions.empty.name"),
-                        ChatFormatting.YELLOW, MenuUiSupport.hint(t.tr("economycraft.transactions.empty.desc"))));
+                container.setItem(Math.min(4, itemsPerPage - 1), MenuUiSupport.emptyState(t.tr("economycraft.transactions.empty.name"),
+                        t.tr("economycraft.transactions.empty.desc")));
             }
 
             if (page > 0) container.setItem(navRowStart + 3, MenuUiSupport.prevPageButton(t));
@@ -317,10 +317,9 @@ public final class TransactionsUi {
 
         private ItemStack backButton() {
             if (!adminMode) {
-                return MenuUiSupport.button(Items.NETHER_STAR, t.tr("economycraft.common.button.main_menu"), ChatFormatting.YELLOW);
+                return MenuUiSupport.mainMenuButton(t);
             }
-            return MenuUiSupport.button(Items.BARRIER, t.tr("economycraft.common.button.back"), ChatFormatting.DARK_RED,
-                    MenuUiSupport.hint(t.tr("economycraft.common.back_to", targetName)));
+            return MenuUiSupport.backButton(t, t.tr("economycraft.common.back_to", targetName));
         }
 
         @Override

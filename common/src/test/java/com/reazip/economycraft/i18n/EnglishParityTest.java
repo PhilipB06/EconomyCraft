@@ -80,7 +80,19 @@ class EnglishParityTest {
             "economycraft.admin.settings.language_value",
             "economycraft.admin.settings.language.next",
             "economycraft.admin.settings.language.previous",
-            "economycraft.input.number.allowed_min");
+            "economycraft.input.number.allowed_min",
+            "economycraft.auction.buy.title",
+            "economycraft.auction.remove.title",
+            "economycraft.auction.search.title",
+            "economycraft.orders.fulfill.title",
+            "economycraft.orders.remove.title",
+            "economycraft.orders.search.title",
+            "economycraft.orders.action.remove",
+            "economycraft.orders.claims.action",
+            "economycraft.shop.search.title",
+            "economycraft.common.left_click",
+            "economycraft.common.you",
+            "economycraft.admin.players.remove.warning");
     private static final Set<String> EXERCISED = new TreeSet<>();
     private static Translator en;
 
@@ -278,18 +290,18 @@ class EnglishParityTest {
     @Order(1)
     void leaderboards() {
         for (LeaderboardCategory category : LeaderboardCategory.values()) {
-            same(category + " title", Component.literal(category.title()), category.title(en));
-            same(category + " hint", LegacyEnglish.hint(category.hint()), MenuUiSupport.hint(category.hint(en)));
+            same(category + " title", Component.literal(LegacyEnglish.leaderboardTitle(category)), category.title(en));
+            same(category + " hint", LegacyEnglish.hint(LegacyEnglish.leaderboardHint(category)), MenuUiSupport.hint(category.hint(en)));
             same(category + " empty", LegacyEnglish.buttonName(LegacyEnglish.leaderboardEmpty(category), ChatFormatting.YELLOW),
                     MenuUiSupport.buttonName(category.empty(en), ChatFormatting.YELLOW));
             for (long amount : AMOUNTS) {
-                same(category + " metric", LegacyEnglish.balanceLore(category.metricLabel(), amount),
+                same(category + " metric", LegacyEnglish.balanceLore(LegacyEnglish.leaderboardMetric(category), amount),
                         MenuUiSupport.balanceLore(en, category.metricLabel(en), amount));
             }
         }
         for (TransactionCategory category : TransactionCategory.values()) {
             for (boolean active : new boolean[]{true, false}) {
-                same(category + " filter", LegacyEnglish.toggleOption(category.label(), active),
+                same(category + " filter", LegacyEnglish.toggleOption(LegacyEnglish.transactionCategory(category), active),
                         MenuUiSupport.toggleOption(category.label(en), active));
             }
         }

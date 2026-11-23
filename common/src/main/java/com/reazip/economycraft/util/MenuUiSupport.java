@@ -1,5 +1,6 @@
 package com.reazip.economycraft.util;
 
+import com.reazip.economycraft.EconomyConfig;
 import com.reazip.economycraft.EconomyCraft;
 import com.reazip.economycraft.EconomyManager;
 import com.reazip.economycraft.api.v1.Translations;
@@ -107,11 +108,6 @@ public final class MenuUiSupport {
         }
     }
 
-    @Deprecated
-    public static void openMenu(ServerPlayer player, String title, BiFunction<Integer, Inventory, AbstractContainerMenu> factory) {
-        openMenu(player, Component.literal(title), factory);
-    }
-
     public static Component buttonName(Component name, ChatFormatting color) {
         return name.copy().withStyle(s -> s.withItalic(false).withBold(true).withColor(color));
     }
@@ -128,41 +124,16 @@ public final class MenuUiSupport {
         return stack;
     }
 
-    @Deprecated
-    public static ItemStack button(Item item, String name, ChatFormatting color, Component... lore) {
-        return button(new ItemStack(item), Component.literal(name), color, lore);
-    }
-
-    @Deprecated
-    public static ItemStack button(ItemStack stack, String name, ChatFormatting color, Component... lore) {
-        return button(stack, Component.literal(name), color, lore);
-    }
-
     public static Component hint(Component text) {
         return text.copy().withStyle(s -> s.withItalic(false).withColor(ChatFormatting.GRAY));
-    }
-
-    @Deprecated
-    public static Component hint(String text) {
-        return hint(Component.literal(text));
     }
 
     public static Component italicHint(Component text) {
         return text.copy().withStyle(s -> s.withItalic(true).withColor(ChatFormatting.DARK_GRAY));
     }
 
-    @Deprecated
-    public static Component italicHint(String text) {
-        return italicHint(Component.literal(text));
-    }
-
     public static Component line(Component text, ChatFormatting color) {
         return text.copy().withStyle(s -> s.withItalic(false).withColor(color));
-    }
-
-    @Deprecated
-    public static Component line(String text, ChatFormatting color) {
-        return line(Component.literal(text), color);
     }
 
     public static Component noPermission(Translator t) {
@@ -184,63 +155,59 @@ public final class MenuUiSupport {
                 .withColor(active ? ChatFormatting.WHITE : ChatFormatting.GRAY));
     }
 
-    @Deprecated
-    public static Component toggleOption(String label, boolean active) {
-        return toggleOption(Component.literal(label), active);
-    }
-
     public static ItemStack backButton(Translator t) {
         return button(Items.BARRIER, t.tr("economycraft.common.button.back"), ChatFormatting.DARK_RED);
     }
 
-    @Deprecated
-    public static ItemStack backButton() {
-        return backButton(Translations.serverDefault());
+    public static ItemStack backButton(Translator t, Component hint) {
+        return button(Items.BARRIER, t.tr("economycraft.common.button.back"), ChatFormatting.DARK_RED, hint(hint));
+    }
+
+    public static ItemStack mainMenuButton(Translator t) {
+        return button(Items.NETHER_STAR, t.tr("economycraft.common.button.main_menu"), ChatFormatting.YELLOW,
+                hint(t.tr("economycraft.common.main_menu.desc")));
+    }
+
+    public static ItemStack deliveriesButton(Translator t, EconomyManager eco, UUID playerId) {
+        return button(Items.ENDER_CHEST, t.tr("economycraft.common.deliveries.name"), ChatFormatting.LIGHT_PURPLE,
+                hint(eco.getDeliveries().hasDeliveries(playerId)
+                        ? t.tr("economycraft.common.deliveries.waiting")
+                        : t.tr("economycraft.common.deliveries.none")));
+    }
+
+    public static ItemStack emptyState(Component name, Component... hints) {
+        return button(Items.BOOK, name, ChatFormatting.YELLOW, hints(hints));
+    }
+
+    public static ItemStack noMatches(Translator t, String query) {
+        return emptyState(t.tr("economycraft.common.search.no_matches"),
+                t.tr("economycraft.common.search.nothing_matched", query));
+    }
+
+    private static Component[] hints(Component... texts) {
+        Component[] lines = new Component[texts.length];
+        for (int i = 0; i < texts.length; i++) lines[i] = hint(texts[i]);
+        return lines;
     }
 
     public static ItemStack closeButton(Translator t) {
         return button(Items.BARRIER, t.tr("economycraft.common.button.close"), ChatFormatting.DARK_RED);
     }
 
-    @Deprecated
-    public static ItemStack closeButton() {
-        return closeButton(Translations.serverDefault());
-    }
-
     public static ItemStack cancelButton(Translator t) {
         return button(ItemsCompat.redStainedGlassPane(), t.tr("economycraft.common.button.cancel"), ChatFormatting.DARK_RED);
-    }
-
-    @Deprecated
-    public static ItemStack cancelButton() {
-        return cancelButton(Translations.serverDefault());
     }
 
     public static ItemStack confirmButton(Component name, Component... lore) {
         return button(ItemsCompat.limeStainedGlassPane(), name, ChatFormatting.GREEN, lore);
     }
 
-    @Deprecated
-    public static ItemStack confirmButton(String name, Component... lore) {
-        return confirmButton(Component.literal(name), lore);
-    }
-
     public static ItemStack prevPageButton(Translator t) {
         return button(Items.ARROW, t.tr("economycraft.common.button.previous_page"), ChatFormatting.WHITE);
     }
 
-    @Deprecated
-    public static ItemStack prevPageButton() {
-        return prevPageButton(Translations.serverDefault());
-    }
-
     public static ItemStack nextPageButton(Translator t) {
         return button(Items.ARROW, t.tr("economycraft.common.button.next_page"), ChatFormatting.WHITE);
-    }
-
-    @Deprecated
-    public static ItemStack nextPageButton() {
-        return nextPageButton(Translations.serverDefault());
     }
 
     public static Component pageLabel(Translator t, int page, int totalPages) {
@@ -249,11 +216,6 @@ public final class MenuUiSupport {
 
     public static ItemStack pageIndicator(Translator t, int page, int totalPages) {
         return button(Items.PAPER, pageLabel(t, page, totalPages), ChatFormatting.WHITE);
-    }
-
-    @Deprecated
-    public static ItemStack pageIndicator(int page, int totalPages) {
-        return pageIndicator(Translations.serverDefault(), page, totalPages);
     }
 
     public static ItemStack filler() {
@@ -285,18 +247,12 @@ public final class MenuUiSupport {
                 hint(t.tr("economycraft.common.search.showing", query)));
     }
 
-    @Deprecated
-    public static ItemStack clearSearchButton(String query) {
-        return clearSearchButton(Translations.serverDefault(), query);
-    }
-
     public static ItemStack searchButton(Translator t) {
         return button(Items.COMPASS, t.tr("economycraft.common.button.search"), ChatFormatting.GREEN);
     }
 
-    @Deprecated
-    public static ItemStack searchButton() {
-        return searchButton(Translations.serverDefault());
+    public static ItemStack searchButton(Translator t, Component hint) {
+        return button(Items.COMPASS, t.tr("economycraft.common.button.search"), ChatFormatting.GREEN, hint(hint));
     }
 
     public static int totalPages(int size, int perPage) {
@@ -348,19 +304,6 @@ public final class MenuUiSupport {
         return t.tr("economycraft.common.label", label).withStyle(s -> s.withItalic(false).withColor(labelColor));
     }
 
-    @Deprecated
-    public static Component labeledValue(String label, String value, ChatFormatting labelColor) {
-        return labeledValues(label, labelColor, value);
-    }
-
-    @Deprecated
-    public static Component labeledValues(String label, ChatFormatting labelColor, String... values) {
-        Component[] components = new Component[values.length];
-        for (int i = 0; i < values.length; i++) components[i] = Component.literal(values[i]);
-        return appendValues(Component.literal(label + ": ")
-                .withStyle(s -> s.withItalic(false).withColor(labelColor)), components);
-    }
-
     private static Component appendValues(MutableComponent line, Component... values) {
         for (int i = 0; i < values.length; i++) {
             if (i > 0) {
@@ -388,16 +331,6 @@ public final class MenuUiSupport {
         return moneyLore(t.tr("economycraft.common.label", label), EconomyCraft.formatMoney(amount));
     }
 
-    @Deprecated
-    public static Component balanceLore(long balance) {
-        return balanceLore(Translations.serverDefault(), balance);
-    }
-
-    @Deprecated
-    public static Component balanceLore(String label, long amount) {
-        return moneyLore(Component.literal(label + ": "), EconomyCraft.formatMoney(amount));
-    }
-
     public static Component moneyWithTax(Translator t, long amount, long tax, boolean taxAdded) {
         String money = EconomyCraft.formatMoney(amount);
         if (tax <= 0) return Component.literal(money);
@@ -417,9 +350,18 @@ public final class MenuUiSupport {
         return createBalanceItem(Translations.of(player), eco, player.getUUID(), player, IdentityCompat.of(player).name());
     }
 
-    @Deprecated
-    public static ItemStack createBalanceItem(EconomyManager eco, UUID playerId, @Nullable ServerPlayer player, @Nullable String name) {
-        return createBalanceItem(Translations.serverDefault(), eco, playerId, player, name);
+    public static ItemStack createSellingBalanceItem(ServerPlayer player) {
+        ItemStack head = createBalanceItem(player);
+        EconomyConfig.Selling selling = EconomyConfig.get().selling;
+        if (!selling.enabled || selling.dailyLimit <= 0) return head;
+
+        Translator t = Translations.of(player);
+        EconomyManager eco = EconomyCraft.getManager(player.level().getServer());
+        head.set(DataComponents.LORE, new ItemLore(List.of(
+                balanceLore(t, eco.getBalance(player.getUUID(), true)),
+                labeledValue(t, t.tr("economycraft.hub.sell_limit_left"),
+                        EconomyCraft.formatMoney(eco.getDailySellRemaining(player.getUUID())), LABEL_PRIMARY_COLOR))));
+        return head;
     }
 
     public static ItemStack createBalanceItem(Translator t, EconomyManager eco, UUID playerId, @Nullable ServerPlayer player, @Nullable String name) {

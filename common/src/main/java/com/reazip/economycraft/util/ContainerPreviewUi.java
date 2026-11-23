@@ -45,7 +45,7 @@ public final class ContainerPreviewUi {
 
         @Override
         protected boolean onClick(int slot, int dragType, ClickKind kind, Player player) {
-            if (kind == ClickKind.PICKUP && slot == PREVIEW_BACK_SLOT) {
+            if ((kind == ClickKind.PICKUP || kind == ClickKind.QUICK_MOVE) && slot == PREVIEW_BACK_SLOT) {
                 EconomySounds.click((ServerPlayer) player);
                 MenuUiSupport.close((ServerPlayer) player);
                 onBack.run();

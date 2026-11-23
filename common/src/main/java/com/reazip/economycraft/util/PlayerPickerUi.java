@@ -4,7 +4,6 @@ import com.reazip.economycraft.EconomyCraft;
 import com.reazip.economycraft.EconomyManager;
 import com.reazip.economycraft.api.v1.Translations;
 import com.reazip.economycraft.api.v1.Translator;
-import net.minecraft.ChatFormatting;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
@@ -14,7 +13,6 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.MenuType;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.Items;
 import net.minecraft.world.item.component.ItemLore;
 import org.jetbrains.annotations.Nullable;
 
@@ -34,19 +32,18 @@ public final class PlayerPickerUi {
 
     public static void open(ServerPlayer player, Component title, boolean includeSelf,
                             BiConsumer<ServerPlayer, Target> onPick, Consumer<ServerPlayer> onCancel) {
-        open(player, title, includeSelf, null, 0, onPick, onCancel);
+        open(player, title, includeSelf, false, null, 0, onPick, onCancel);
     }
 
-    @Deprecated
-    public static void open(ServerPlayer player, String title, boolean includeSelf,
+    public static void open(ServerPlayer player, Component title, boolean includeSelf, boolean mainMenu,
                             BiConsumer<ServerPlayer, Target> onPick, Consumer<ServerPlayer> onCancel) {
-        open(player, Component.literal(title), includeSelf, null, 0, onPick, onCancel);
+        open(player, title, includeSelf, mainMenu, null, 0, onPick, onCancel);
     }
 
-    private static void open(ServerPlayer player, Component title, boolean includeSelf, @Nullable String query, int page,
+    private static void open(ServerPlayer player, Component title, boolean includeSelf, boolean mainMenu, @Nullable String query, int page,
                              BiConsumer<ServerPlayer, Target> onPick, Consumer<ServerPlayer> onCancel) {
         MenuUiSupport.openMenu(player, title, (id, inv) ->
-                new PickerMenu(id, inv, player, title, includeSelf, query, page, onPick, onCancel));
+                new PickerMenu(id, inv, player, title, includeSelf, mainMenu, query, page, onPick, onCancel));
     }
 
     private static class PickerMenu extends CompatMenu {
@@ -54,6 +51,7 @@ public final class PlayerPickerUi {
         private final Translator t;
         private final Component title;
         private final boolean includeSelf;
+        private final boolean mainMenu;
         @Nullable private final String query;
         private final BiConsumer<ServerPlayer, Target> onPick;
         private final Consumer<ServerPlayer> onCancel;
@@ -64,14 +62,14 @@ public final class PlayerPickerUi {
         private final int nav;
         private int page;
 
-        PickerMenu(int id, Inventory inv, ServerPlayer viewer, Component title, boolean includeSelf,
+        PickerMenu(int id, Inventory inv, ServerPlayer viewer, Component title, boolean includeSelf, boolean mainMenu,
                    @Nullable String query, int page,
                    BiConsumer<ServerPlayer, Target> onPick, Consumer<ServerPlayer> onCancel) {
-            this(id, inv, viewer, title, includeSelf, query, page, onPick, onCancel,
+            this(id, inv, viewer, title, includeSelf, mainMenu, query, page, onPick, onCancel,
                     collect(viewer, includeSelf, query));
         }
 
-        private PickerMenu(int id, Inventory inv, ServerPlayer viewer, Component title, boolean includeSelf,
+        private PickerMenu(int id, Inventory inv, ServerPlayer viewer, Component title, boolean includeSelf, boolean mainMenu,
                            @Nullable String query, int page,
                            BiConsumer<ServerPlayer, Target> onPick, Consumer<ServerPlayer> onCancel,
                            List<Target> resolved) {
@@ -80,6 +78,7 @@ public final class PlayerPickerUi {
             this.t = Translations.of(viewer);
             this.title = title;
             this.includeSelf = includeSelf;
+            this.mainMenu = mainMenu;
             this.query = query;
             this.onPick = onPick;
             this.onCancel = onCancel;
@@ -154,20 +153,24 @@ public final class PlayerPickerUi {
             }
 
             if (targets.isEmpty()) {
-                container.setItem(Math.min(4, gridSlots - 1), MenuUiSupport.button(Items.BOOK, t.tr("economycraft.picker.player.empty.name"),
-                        ChatFormatting.YELLOW,
-                        MenuUiSupport.hint(searching() ? t.tr("economycraft.common.search.nothing_matched", query) : t.tr("economycraft.picker.player.empty.desc"))));
+                container.setItem(Math.min(4, gridSlots - 1), searching()
+                        ? MenuUiSupport.noMatches(t, query)
+                        : MenuUiSupport.emptyState(t.tr("economycraft.picker.player.empty.name"), t.tr("economycraft.picker.player.empty.desc")));
             }
 
-            container.setItem(nav, MenuUiSupport.backButton(t));
+            if (mainMenu) {
+                container.setItem(nav, MenuUiSupport.createBalanceItem(viewer));
+                container.setItem(nav + 7, MenuUiSupport.mainMenuButton(t));
+            } else {
+                container.setItem(nav, MenuUiSupport.backButton(t));
+            }
             if (page > 0) container.setItem(nav + 3, MenuUiSupport.prevPageButton(t));
             container.setItem(nav + 4, MenuUiSupport.pageIndicator(t, page, totalPages));
             if (start + gridSlots < targets.size()) container.setItem(nav + 5, MenuUiSupport.nextPageButton(t));
 
             container.setItem(nav + 8, searching()
                     ? MenuUiSupport.clearSearchButton(t, query)
-                    : MenuUiSupport.button(Items.COMPASS, t.tr("economycraft.common.button.search"), ChatFormatting.GREEN,
-                            MenuUiSupport.hint(t.tr("economycraft.picker.player.search.desc"))));
+                    : MenuUiSupport.searchButton(t, t.tr("economycraft.picker.player.search.desc")));
 
             MenuUiSupport.fillFooter(container);
         }
@@ -186,7 +189,7 @@ public final class PlayerPickerUi {
                 }
                 return true;
             }
-            if (slot == nav) {
+            if (slot == (mainMenu ? nav + 7 : nav)) {
                 EconomySounds.click(viewer);
                 MenuUiSupport.close(viewer);
                 if (onCancel != null) onCancel.accept(viewer);
@@ -207,10 +210,10 @@ public final class PlayerPickerUi {
             if (slot == nav + 8) {
                 EconomySounds.click(viewer);
                 if (searching()) {
-                    open(viewer, title, includeSelf, null, 0, onPick, onCancel);
+                    open(viewer, title, includeSelf, mainMenu, null, 0, onPick, onCancel);
                 } else {
                     TextInputUi.openSearch(viewer, t.tr("economycraft.picker.player.search.title"),
-                            (p, q) -> open(p, title, includeSelf, q, 0, onPick, onCancel));
+                            (p, q) -> open(p, title, includeSelf, mainMenu, q, 0, onPick, onCancel));
                 }
                 return true;
             }

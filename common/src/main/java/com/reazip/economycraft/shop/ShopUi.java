@@ -76,13 +76,13 @@ public final class ShopUi {
 
     public static void openSearch(ServerPlayer player, EconomyManager eco, String query) {
         if (!MenuUiSupport.checkOrDeny(player, EconomyPermissions.checkCommand(player, Nodes.COMMAND_SHOP))) return;
-        openSearchResults(player, eco, null, query, 0, SortMode.DEFAULT);
+        openSearchResults(player, eco, null, null, query, 0, SortMode.DEFAULT);
     }
 
     private static void openSearchResults(ServerPlayer player, EconomyManager eco, @Nullable String category,
-                                          String query, int page, SortMode sort) {
+                                          @Nullable String displayTitle, String query, int page, SortMode sort) {
         MenuUiSupport.openMenu(player, Translations.of(player).tr("economycraft.input.text.search", query), (id, inv) ->
-                new ItemMenu(id, inv, eco, category, null, query, page, player, sort));
+                new ItemMenu(id, inv, eco, category, displayTitle, query, page, player, sort));
     }
 
     private static void openRoot(ServerPlayer player, EconomyManager eco) {
@@ -187,8 +187,7 @@ public final class ShopUi {
                         MenuUiSupport.hint(t.tr("economycraft.shop.edit.desc2"))));
             }
 
-            container.setItem(navRowStart + 7, MenuUiSupport.button(Items.NETHER_STAR, t.tr("economycraft.common.button.main_menu"),
-                    ChatFormatting.YELLOW, MenuUiSupport.hint(t.tr("economycraft.shop.main_menu.desc"))));
+            container.setItem(navRowStart + 7, MenuUiSupport.mainMenuButton(t));
 
             container.setItem(navRowStart + 8, MenuUiSupport.searchButton(t));
 
@@ -308,7 +307,7 @@ public final class ShopUi {
             container.setItem(navRowStart, MenuUiSupport.createBalanceItem(viewer));
             container.setItem(navRowStart + 4, MenuUiSupport.pageIndicator(t, page, totalPages));
 
-            MenuUiSupport.fillBackground(container);
+            MenuUiSupport.fillFooter(container);
         }
 
         @Override
@@ -457,16 +456,19 @@ public final class ShopUi {
                 container.setItem(i, display);
             }
 
+            if (entries.isEmpty() && searching()) {
+                container.setItem(Math.min(4, itemsPerPage - 1), MenuUiSupport.noMatches(t, searchQuery));
+            }
+
             if (page > 0) container.setItem(navRowStart + 3, MenuUiSupport.prevPageButton(t));
             if (start + itemsPerPage < entries.size()) container.setItem(navRowStart + 5, MenuUiSupport.nextPageButton(t));
 
-            container.setItem(navRowStart + 8, MenuUiSupport.backButton(t));
+            container.setItem(navRowStart + 7, MenuUiSupport.backButton(t));
+            container.setItem(navRowStart + 8, searching()
+                    ? MenuUiSupport.clearSearchButton(t, searchQuery)
+                    : MenuUiSupport.searchButton(t));
 
-            if (!searching()) {
-                container.setItem(navRowStart + 7, MenuUiSupport.searchButton(t));
-            }
-
-            container.setItem(navRowStart, MenuUiSupport.createBalanceItem(viewer));
+            container.setItem(navRowStart, MenuUiSupport.createSellingBalanceItem(viewer));
 
             container.setItem(navRowStart + 1, MenuUiSupport.button(Items.HOPPER, t.tr("economycraft.common.sort"),
                     MenuUiSupport.LABEL_PRIMARY_COLOR,
@@ -489,7 +491,7 @@ public final class ShopUi {
                     if (MenuUiSupport.hasContainerContents(display)) {
                         ContainerPreviewUi.open(viewer, display, () -> {
                             if (searchQuery != null) {
-                                openSearchResults(viewer, eco, category, searchQuery, page, sort);
+                                openSearchResults(viewer, eco, category, displayTitle, searchQuery, page, sort);
                             } else {
                                 openItems(viewer, eco, category, displayTitle, page, sort);
                             }
@@ -521,9 +523,18 @@ public final class ShopUi {
             }
             if (slot == navRowStart + 3 && page > 0) { EconomySounds.page(viewer); page--; updatePage(); return true; }
             if (slot == navRowStart + 5 && (page + 1) * itemsPerPage < entries.size()) { EconomySounds.page(viewer); page++; updatePage(); return true; }
-            if (slot == navRowStart + 7 && !searching()) {
+            if (slot == navRowStart + 8) {
                 EconomySounds.click(viewer);
-                TextInputUi.openSearch(viewer, t.tr("economycraft.shop.search.title"), (p, q) -> ShopUi.openSearchResults(p, eco, category, q, 0, sort));
+                if (searching()) {
+                    if (category != null) {
+                        openItems(viewer, eco, category, displayTitle, 0, sort);
+                    } else {
+                        openRoot(viewer, eco);
+                    }
+                } else {
+                    TextInputUi.openSearch(viewer, t.tr("economycraft.shop.search.title"),
+                            (p, q) -> ShopUi.openSearchResults(p, eco, category, displayTitle, q, 0, sort));
+                }
                 return true;
             }
             if (slot == navRowStart + 1) {
@@ -534,7 +545,7 @@ public final class ShopUi {
                 updatePage();
                 return true;
             }
-            if (slot == navRowStart + 8) {
+            if (slot == navRowStart + 7) {
                 EconomySounds.click(viewer);
                 if (category != null && category.contains(".")) {
                     openSubcategories(viewer, eco, category.substring(0, category.indexOf('.')));

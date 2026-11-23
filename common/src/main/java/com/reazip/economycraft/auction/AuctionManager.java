@@ -94,6 +94,17 @@ public class AuctionManager {
         return l;
     }
 
+    public int removeAllFor(UUID player) {
+        int removed = 0;
+        for (AuctionListing listing : getListings()) {
+            if (player.equals(listing.seller) && listings.remove(listing.id) != null) removed++;
+        }
+        limitOverrides.set(player, null);
+        if (removed > 0) notifyListeners();
+        save();
+        return removed;
+    }
+
     public void restoreListing(AuctionListing listing) {
         putAndPersist(listing);
     }

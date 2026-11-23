@@ -98,8 +98,8 @@ final class LegacyEnglish {
     }
 
     static Component sellLimitBlocked(int limitBlocked, long remaining) {
-        return Component.literal(limitBlocked + " item" + (limitBlocked == 1 ? "" : "s") +
-                        " was not sold: daily sell limit reached" +
+        return Component.literal(limitBlocked + " item" + (limitBlocked == 1 ? " was" : "s were") +
+                        " not sold: daily sell limit reached" +
                         (remaining > 0 ? " (" + EconomyCraft.formatMoneyChat(remaining) + " left today)." : "."))
                 .withStyle(ChatFormatting.RED);
     }
@@ -113,8 +113,8 @@ final class LegacyEnglish {
 
     static Component sellShulkerBoxesKept(int shulkerBoxesKept) {
         return Component.literal(shulkerBoxesKept + " shulker box"
-                        + (shulkerBoxesKept == 1 ? " was" : "es were")
-                        + " not sold: it still has unsellable contents.")
+                        + (shulkerBoxesKept == 1 ? " was not sold: it still has" : "es were not sold: they still have")
+                        + " unsellable contents.")
                 .withStyle(ChatFormatting.RED);
     }
 
@@ -142,8 +142,53 @@ final class LegacyEnglish {
         return hint(value.isBlank() ? "Type in the field above" : "Click here to confirm");
     }
 
+    static String leaderboardTitle(LeaderboardCategory category) {
+        return switch (category) {
+            case BALANCE -> "Top Balances";
+            case EARNED -> "Top Earners";
+            case SPENT -> "Top Spenders";
+            case SOLD -> "Top Sellers";
+            case BOUGHT -> "Top Buyers";
+            case TRADED -> "Top Traders";
+        };
+    }
+
+    static String leaderboardMetric(LeaderboardCategory category) {
+        return switch (category) {
+            case BALANCE -> "Balance";
+            case EARNED -> "Earned";
+            case SPENT -> "Spent";
+            case SOLD -> "Sold";
+            case BOUGHT -> "Bought";
+            case TRADED -> "Traded";
+        };
+    }
+
+    static String leaderboardHint(LeaderboardCategory category) {
+        return switch (category) {
+            case BALANCE -> "See who is richest on the server.";
+            case EARNED -> "Who has earned the most money, from any source.";
+            case SPENT -> "Who has spent the most money, on anything.";
+            case SOLD -> "Who has made the most money selling items.";
+            case BOUGHT -> "Who has spent the most money buying items.";
+            case TRADED -> "Who has moved the most money buying and selling.";
+        };
+    }
+
+    static String transactionCategory(TransactionCategory category) {
+        return switch (category) {
+            case ALL -> "All";
+            case PAYMENTS -> "Payments";
+            case SHOP -> "Shop";
+            case AUCTION -> "Auction";
+            case ORDERS -> "Orders";
+            case ADMIN -> "Admin";
+            case REWARDS -> "Rewards";
+        };
+    }
+
     static String leaderboardEmpty(LeaderboardCategory category) {
-        String noun = category.title().substring("Top ".length()).toLowerCase(Locale.ROOT);
+        String noun = leaderboardTitle(category).substring("Top ".length()).toLowerCase(Locale.ROOT);
         return "No " + noun + " yet";
     }
 

@@ -432,9 +432,8 @@ public final class AdminShopUi {
             }
 
             if (categories.isEmpty()) {
-                container.setItem(22, MenuUiSupport.button(Items.BOOK, t.tr("economycraft.admin.shop.empty.name"), ChatFormatting.YELLOW,
-                        MenuUiSupport.hint(t.tr("economycraft.admin.shop.empty.desc1")),
-                        MenuUiSupport.hint(t.tr("economycraft.admin.shop.empty.desc2"))));
+                container.setItem(22, MenuUiSupport.emptyState(t.tr("economycraft.admin.shop.empty.name"),
+                        t.tr("economycraft.admin.shop.empty.desc1"), t.tr("economycraft.admin.shop.empty.desc2")));
             }
 
             container.setItem(NAV, MenuUiSupport.backButton(t));
@@ -579,11 +578,11 @@ public final class AdminShopUi {
             }
 
             if (entries.isEmpty()) {
-                container.setItem(22, removed
-                        ? MenuUiSupport.button(Items.BOOK, t.tr("economycraft.admin.shop.removed.empty.name"), ChatFormatting.YELLOW,
-                                MenuUiSupport.hint(t.tr("economycraft.admin.shop.removed.empty.desc")))
-                        : MenuUiSupport.button(Items.BOOK, t.tr("economycraft.admin.shop.list.empty.name"), ChatFormatting.YELLOW,
-                                MenuUiSupport.hint(t.tr("economycraft.admin.shop.list.empty.desc"))));
+                container.setItem(22, query != null
+                        ? MenuUiSupport.noMatches(t, query)
+                        : removed
+                        ? MenuUiSupport.emptyState(t.tr("economycraft.admin.shop.removed.empty.name"), t.tr("economycraft.admin.shop.removed.empty.desc"))
+                        : MenuUiSupport.emptyState(t.tr("economycraft.admin.shop.list.empty.name"), t.tr("economycraft.admin.shop.list.empty.desc")));
             }
 
             container.setItem(NAV, MenuUiSupport.backButton(t));
@@ -767,12 +766,11 @@ public final class AdminShopUi {
             Component deleteHint = "misc".equalsIgnoreCase(draft.key())
                     ? MenuUiSupport.hint(t.tr("economycraft.admin.shop.category.delete.fallback"))
                     : MenuUiSupport.hint(t.tr("economycraft.admin.shop.category.delete.desc"));
-            container.setItem(DELETE, MenuUiSupport.button(ItemsCompat.redStainedGlassPane(), t.tr("economycraft.admin.shop.category.delete.name"),
+            container.setItem(DELETE, MenuUiSupport.button(Items.TNT, t.tr("economycraft.admin.shop.category.delete.name"),
                     ChatFormatting.DARK_RED,
                     deleteHint));
 
-            container.setItem(BACK, MenuUiSupport.button(Items.BARRIER, t.tr("economycraft.common.button.back"),
-                    ChatFormatting.DARK_RED, MenuUiSupport.hint(t.tr("economycraft.admin.shop.already_saved"))));
+            container.setItem(BACK, MenuUiSupport.backButton(t, t.tr("economycraft.admin.shop.already_saved")));
             MenuUiSupport.fillBackground(container);
         }
 
@@ -996,7 +994,7 @@ public final class AdminShopUi {
             ItemStack display = draft.display().copy();
             display.setCount(1);
             List<Component> lore = new ArrayList<>(draftLore(t, draft, dynamicLines));
-            lore.add(MenuUiSupport.italicHint(draft.key()));
+            lore.add(MenuUiSupport.italicHint(Component.literal(draft.key())));
             display.set(DataComponents.LORE, new ItemLore(lore));
             container.setItem(ITEM, display);
 
@@ -1029,13 +1027,12 @@ public final class AdminShopUi {
             container.setItem(DYNAMIC_PRICE, dynamicPriceToggleButton(t, draft.dynamicPriceEnabled(),
                     t.tr("economycraft.admin.shop.item.dynamic_desc")));
 
-            container.setItem(DELETE, MenuUiSupport.button(ItemsCompat.redStainedGlassPane(), t.tr("economycraft.admin.shop.item.remove.name"),
+            container.setItem(DELETE, MenuUiSupport.button(Items.TNT, t.tr("economycraft.admin.shop.item.remove.name"),
                     ChatFormatting.DARK_RED,
                     MenuUiSupport.hint(t.tr("economycraft.admin.shop.item.remove.desc1")),
                     MenuUiSupport.hint(t.tr("economycraft.admin.shop.item.remove.desc2"))));
 
-            container.setItem(BACK, MenuUiSupport.button(Items.BARRIER, t.tr("economycraft.common.button.back"),
-                    ChatFormatting.DARK_RED, MenuUiSupport.hint(t.tr("economycraft.admin.shop.already_saved"))));
+            container.setItem(BACK, MenuUiSupport.backButton(t, t.tr("economycraft.admin.shop.already_saved")));
 
             MenuUiSupport.fillBackground(container);
         }
@@ -1187,7 +1184,7 @@ public final class AdminShopUi {
                     MenuUiSupport.hint(t.tr("economycraft.admin.shop.new_category.desc1")),
                     MenuUiSupport.hint(t.tr("economycraft.admin.shop.new_category.desc2"))));
 
-            MenuUiSupport.fillBackground(container);
+            MenuUiSupport.fillFooter(container);
         }
 
         private void choose(ServerPlayer player, String category) {

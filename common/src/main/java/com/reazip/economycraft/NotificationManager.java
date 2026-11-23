@@ -5,7 +5,6 @@ import com.google.gson.GsonBuilder;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
-import com.google.gson.JsonPrimitive;
 import com.google.gson.reflect.TypeToken;
 import com.mojang.logging.LogUtils;
 import com.reazip.economycraft.api.v1.Translations;
@@ -48,11 +47,6 @@ public final class NotificationManager {
         load();
     }
 
-    @Deprecated
-    public void notify(UUID player, String message) {
-        deliver(player, new JsonPrimitive(message));
-    }
-
     public void notifyTranslated(UUID player, String key, Object... args) {
         deliver(player, encode(key, args));
     }
@@ -67,6 +61,10 @@ public final class NotificationManager {
         }
         pending.computeIfAbsent(player, k -> new CopyOnWriteArrayList<>()).add(entry);
         dirty.set(true);
+    }
+
+    public void clear(UUID player) {
+        if (pending.remove(player) != null) save();
     }
 
     public void flush() {

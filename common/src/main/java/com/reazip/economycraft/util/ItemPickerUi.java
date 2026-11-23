@@ -37,25 +37,25 @@ public final class ItemPickerUi {
 
     public static void open(ServerPlayer player, Component title, Source source, @Nullable Predicate<ItemStack> filter,
                             BiConsumer<ServerPlayer, Choice> onPick, Consumer<ServerPlayer> onCancel) {
-        open(player, title, source, filter, null, 0, onPick, onCancel);
+        open(player, title, source, filter, false, null, 0, onPick, onCancel);
     }
 
-    @Deprecated
-    public static void open(ServerPlayer player, String title, Source source, @Nullable Predicate<ItemStack> filter,
-                            BiConsumer<ServerPlayer, Choice> onPick, Consumer<ServerPlayer> onCancel) {
-        open(player, Component.literal(title), source, filter, null, 0, onPick, onCancel);
+    public static void open(ServerPlayer player, Component title, Source source, @Nullable Predicate<ItemStack> filter,
+                            boolean mainMenu, BiConsumer<ServerPlayer, Choice> onPick, Consumer<ServerPlayer> onCancel) {
+        open(player, title, source, filter, mainMenu, null, 0, onPick, onCancel);
     }
 
     private static void open(ServerPlayer player, Component title, Source source, @Nullable Predicate<ItemStack> filter,
-                             @Nullable String query, int page,
+                             boolean mainMenu, @Nullable String query, int page,
                              BiConsumer<ServerPlayer, Choice> onPick, Consumer<ServerPlayer> onCancel) {
         MenuUiSupport.openMenu(player, title, (id, inv) ->
-                new PickerMenu(id, inv, player, title, source, filter, query, page, onPick, onCancel));
+                new PickerMenu(id, inv, player, title, source, filter, mainMenu, query, page, onPick, onCancel));
     }
 
     private static class PickerMenu extends CompatMenu {
         private final Component title;
         private final Source source;
+        private final boolean mainMenu;
         @Nullable private final Predicate<ItemStack> filter;
         @Nullable private final String query;
         private final BiConsumer<ServerPlayer, Choice> onPick;
@@ -70,19 +70,20 @@ public final class ItemPickerUi {
         private int page;
 
         PickerMenu(int id, Inventory inv, ServerPlayer viewer, Component title, Source source,
-                   @Nullable Predicate<ItemStack> filter, @Nullable String query, int page,
+                   @Nullable Predicate<ItemStack> filter, boolean mainMenu, @Nullable String query, int page,
                    BiConsumer<ServerPlayer, Choice> onPick, Consumer<ServerPlayer> onCancel) {
-            this(id, inv, viewer, title, source, filter, query, page, onPick, onCancel,
+            this(id, inv, viewer, title, source, filter, mainMenu, query, page, onPick, onCancel,
                     collect(viewer, source, filter, query));
         }
 
         private PickerMenu(int id, Inventory inv, ServerPlayer viewer, Component title, Source source,
-                           @Nullable Predicate<ItemStack> filter, @Nullable String query, int page,
+                           @Nullable Predicate<ItemStack> filter, boolean mainMenu, @Nullable String query, int page,
                            BiConsumer<ServerPlayer, Choice> onPick, Consumer<ServerPlayer> onCancel,
                            List<Choice> resolved) {
             super(MenuUiSupport.getMenuType(MenuUiSupport.requiredRows(resolved.size())), id);
             this.title = title;
             this.source = source;
+            this.mainMenu = mainMenu;
             this.filter = filter;
             this.query = query;
             this.onPick = onPick;
@@ -177,14 +178,17 @@ public final class ItemPickerUi {
             }
 
             if (choices.isEmpty()) {
-                container.setItem(Math.min(4, gridSlots - 1), MenuUiSupport.button(Items.BOOK,
-                        searching() ? t.tr("economycraft.common.search.no_matches") : t.tr("economycraft.picker.item.empty.name"), ChatFormatting.YELLOW,
-                        MenuUiSupport.hint(searching()
-                                ? t.tr("economycraft.common.search.nothing_matched", query)
-                                : t.tr("economycraft.picker.item.empty.desc"))));
+                container.setItem(Math.min(4, gridSlots - 1), searching()
+                        ? MenuUiSupport.noMatches(t, query)
+                        : MenuUiSupport.emptyState(t.tr("economycraft.picker.item.empty.name"), t.tr("economycraft.picker.item.empty.desc")));
             }
 
-            container.setItem(nav, MenuUiSupport.backButton(t));
+            if (mainMenu) {
+                container.setItem(nav, MenuUiSupport.createBalanceItem(viewer));
+                container.setItem(nav + 7, MenuUiSupport.mainMenuButton(t));
+            } else {
+                container.setItem(nav, MenuUiSupport.backButton(t));
+            }
 
             if (page > 0) container.setItem(nav + 3, MenuUiSupport.prevPageButton(t));
             container.setItem(nav + 4, MenuUiSupport.pageIndicator(t, page, totalPages));
@@ -198,10 +202,9 @@ public final class ItemPickerUi {
 
             container.setItem(nav + 8, searching()
                     ? MenuUiSupport.clearSearchButton(t, query)
-                    : MenuUiSupport.button(Items.COMPASS, t.tr("economycraft.common.button.search"), ChatFormatting.GREEN,
-                            MenuUiSupport.hint(source == Source.INVENTORY_AND_ALL
-                                    ? t.tr("economycraft.picker.item.search.all")
-                                    : t.tr("economycraft.picker.item.search.inventory"))));
+                    : MenuUiSupport.searchButton(t, source == Source.INVENTORY_AND_ALL
+                            ? t.tr("economycraft.picker.item.search.all")
+                            : t.tr("economycraft.picker.item.search.inventory")));
 
             MenuUiSupport.fillFooter(container);
         }
@@ -221,7 +224,7 @@ public final class ItemPickerUi {
                 return true;
             }
 
-            if (slot == nav) {
+            if (slot == (mainMenu ? nav + 7 : nav)) {
                 EconomySounds.click(viewer);
                 MenuUiSupport.close(viewer);
                 if (onCancel != null) onCancel.accept(viewer);
@@ -242,10 +245,10 @@ public final class ItemPickerUi {
             if (slot == nav + 8) {
                 EconomySounds.click(viewer);
                 if (searching()) {
-                    open(viewer, title, source, filter, null, 0, onPick, onCancel);
+                    open(viewer, title, source, filter, mainMenu, null, 0, onPick, onCancel);
                 } else {
                     TextInputUi.openSearch(viewer, t.tr("economycraft.picker.item.search.title"),
-                            (p, q) -> open(p, title, source, filter, q, 0, onPick, onCancel));
+                            (p, q) -> open(p, title, source, filter, mainMenu, q, 0, onPick, onCancel));
                 }
                 return true;
             }

@@ -7,3 +7,5 @@
 - `dynamic_prices.min_multiplier` and `dynamic_prices.max_multiplier` no longer stop at `100`.
 
 ### Fixes
+- Fixed some inconsistencies between menus.
+- Removing a player from the economy now deletes all their data (stats, listings, orders, deliveries), not just their balance.

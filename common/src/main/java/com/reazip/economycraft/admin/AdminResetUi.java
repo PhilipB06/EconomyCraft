@@ -41,7 +41,7 @@ public final class AdminResetUi {
     private static final int REMOVE_ALL_ITEMS = 12;
     private static final int RESET_PRICES = 14;
     private static final int RESET_EVERYTHING = 16;
-    private static final int BACK = 22;
+    private static final int BACK = 18;
 
     public static void open(ServerPlayer player, EconomyManager eco) {
         Translator t = Translations.of(player);
@@ -93,7 +93,7 @@ public final class AdminResetUi {
                     MenuUiSupport.hint(t.tr("economycraft.admin.reset.orders.desc1")),
                     MenuUiSupport.hint(t.tr("economycraft.admin.reset.orders.desc2"))));
 
-            container.setItem(REMOVE_ALL_ITEMS, MenuUiSupport.button(Items.BARRIER, t.tr("economycraft.admin.reset.items.name"), ChatFormatting.RED,
+            container.setItem(REMOVE_ALL_ITEMS, MenuUiSupport.button(Items.CAULDRON, t.tr("economycraft.admin.reset.items.name"), ChatFormatting.RED,
                     MenuUiSupport.hint(t.tr("economycraft.admin.reset.items.desc"))));
 
             container.setItem(RESET_PRICES, MenuUiSupport.button(Items.EMERALD, t.tr("economycraft.admin.reset.prices.name"), ChatFormatting.RED,
@@ -105,7 +105,7 @@ public final class AdminResetUi {
                     MenuUiSupport.line(t.tr("economycraft.admin.reset.everything.desc2"), ChatFormatting.RED),
                     MenuUiSupport.hint(t.tr("economycraft.admin.reset.everything.desc3"))));
 
-            container.setItem(BACK, MenuUiSupport.button(Items.NETHER_STAR, t.tr("economycraft.common.button.back"), ChatFormatting.YELLOW));
+            container.setItem(BACK, MenuUiSupport.backButton(t));
             MenuUiSupport.fillBackground(container);
         }
 
@@ -232,7 +232,7 @@ public final class AdminResetUi {
 
     private static void confirmRemoveAllItems(ServerPlayer viewer, EconomyManager eco) {
         Translator t = Translations.of(viewer);
-        ConfirmUi.open(viewer, t.tr("economycraft.admin.reset.items.title"), warningIcon(Items.BARRIER, t.tr("economycraft.admin.reset.items.name")),
+        ConfirmUi.open(viewer, t.tr("economycraft.admin.reset.items.title"), warningIcon(Items.CAULDRON, t.tr("economycraft.admin.reset.items.name")),
                 t.tr("economycraft.admin.reset.items.confirm"),
                 List.of(MenuUiSupport.line(t.tr("economycraft.admin.reset.items.desc"), ChatFormatting.RED),
                         MenuUiSupport.hint(t.tr("economycraft.admin.reset.items.hint"))),
