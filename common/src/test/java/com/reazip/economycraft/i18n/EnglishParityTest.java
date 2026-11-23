@@ -79,7 +79,8 @@ class EnglishParityTest {
             "economycraft.admin.settings.force_language.extra",
             "economycraft.admin.settings.language_value",
             "economycraft.admin.settings.language.next",
-            "economycraft.admin.settings.language.previous");
+            "economycraft.admin.settings.language.previous",
+            "economycraft.input.number.allowed_min");
     private static final Set<String> EXERCISED = new TreeSet<>();
     private static Translator en;
 

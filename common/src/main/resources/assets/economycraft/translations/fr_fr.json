@@ -72,6 +72,7 @@
   "economycraft.input.text.hint.confirm": "Cliquez ici pour confirmer",
   "economycraft.input.number.shift_hint": "Maj + clic pour x10",
   "economycraft.input.number.allowed": "Autorisé : %1$s - %2$s",
+  "economycraft.input.number.allowed_min": "Autorisé : %1$s ou plus",
   "economycraft.input.number.type.name": "Saisir une valeur",
   "economycraft.input.number.type.desc": "Saisir le nombre à la main",
   "economycraft.input.number.type.title": "Saisissez une valeur",

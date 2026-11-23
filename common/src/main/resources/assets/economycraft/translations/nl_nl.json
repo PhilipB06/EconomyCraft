@@ -72,6 +72,7 @@
   "economycraft.input.text.hint.confirm": "Klik hier om te bevestigen",
   "economycraft.input.number.shift_hint": "Shift-klik voor x10",
   "economycraft.input.number.allowed": "Toegestaan: %1$s - %2$s",
+  "economycraft.input.number.allowed_min": "Toegestaan: %1$s of meer",
   "economycraft.input.number.type.name": "Waarde invoeren",
   "economycraft.input.number.type.desc": "Voer het getal handmatig in",
   "economycraft.input.number.type.title": "Voer een waarde in",

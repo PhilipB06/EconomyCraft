@@ -72,6 +72,7 @@
   "economycraft.input.text.hint.confirm": "Click here to confirm",
   "economycraft.input.number.shift_hint": "Shift-click for x10",
   "economycraft.input.number.allowed": "Allowed: %1$s - %2$s",
+  "economycraft.input.number.allowed_min": "Allowed: %1$s or more",
   "economycraft.input.number.type.name": "Type a value",
   "economycraft.input.number.type.desc": "Enter the number by hand",
   "economycraft.input.number.type.title": "Enter a value",

@@ -456,7 +456,7 @@ public final class AdminSettingsUi {
                                     java.util.function.DoubleConsumer apply) {
             NumberInputUi.openDecimal(viewer, setting.label(t), new ItemStack(icon), setting.label(t),
                     Math.round(current * 100), Math.round(EconomyConfig.MIN_DYNAMIC_PRICE_MULTIPLIER * 100),
-                    Math.round(EconomyConfig.MAX_DYNAMIC_PRICE_MULTIPLIER * 100), "x",
+                    NumberInputUi.NO_MAX, "x",
                     (p, hundredths) -> {
                         apply.accept(hundredths / 100.0);
                         EconomyConfig.normalizeDynamicPriceBounds();

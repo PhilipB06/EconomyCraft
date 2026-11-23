@@ -78,6 +78,7 @@
   "economycraft.input.text.hint.confirm": "Натисніть тут, щоб підтвердити",
   "economycraft.input.number.shift_hint": "Shift + клік для x10",
   "economycraft.input.number.allowed": "Дозволено: %1$s - %2$s",
+  "economycraft.input.number.allowed_min": "Дозволено: %1$s або більше",
   "economycraft.input.number.type.name": "Ввести значення",
   "economycraft.input.number.type.desc": "Ввести число вручну",
   "economycraft.input.number.type.title": "Введіть значення",

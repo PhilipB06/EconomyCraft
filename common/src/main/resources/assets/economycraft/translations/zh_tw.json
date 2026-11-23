@@ -66,6 +66,7 @@
   "economycraft.input.text.hint.confirm": "點擊此處確認",
   "economycraft.input.number.shift_hint": "Shift+點擊 x10",
   "economycraft.input.number.allowed": "允許範圍：%1$s - %2$s",
+  "economycraft.input.number.allowed_min": "允許範圍：%1$s 及以上",
   "economycraft.input.number.type.name": "輸入數值",
   "economycraft.input.number.type.desc": "手動輸入數字",
   "economycraft.input.number.type.title": "輸入數值",

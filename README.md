@@ -140,8 +140,8 @@ On a server they are in `config/economycraft/`, in singleplayer in `saves/<world
 | `selling.daily_limit`              | `10000`               | Most a player can earn per day from selling. `0` disables the limit.                                     |
 | `selling.worth_enabled`            | `true`                | Enable item value lookups (`/worth`).                                                                    |
 | `dynamic_prices.enabled`           | `false`               | Scale shop buy prices with the economy. See [Dynamic shop pricing](#dynamic-shop-pricing).               |
-| `dynamic_prices.min_multiplier`    | `0.5`                 | Lowest price scale, from `0.5` to `100`.                                                                 |
-| `dynamic_prices.max_multiplier`    | `5.0`                 | Highest price scale, from `0.5` to `100`.                                                                |
+| `dynamic_prices.min_multiplier`    | `0.5`                 | Lowest price scale. Minimum `0.5`.                                                       |
+| `dynamic_prices.max_multiplier`    | `5.0`                 | Highest price scale. Minimum `0.5`.                                                      |
 | `dynamic_prices.min_active_days`   | `30`                  | Players count as active if they logged in within this many days. `0` counts everyone.                    |
 | `dynamic_prices.update_minutes`    | `60`                  | Minutes between price scale updates. Minimum `1`.                                                        |
 | `auction.enabled`                  | `true`                | Enable the auction house.                                                                                |

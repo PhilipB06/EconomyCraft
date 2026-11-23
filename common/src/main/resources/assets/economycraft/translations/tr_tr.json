@@ -72,6 +72,7 @@
   "economycraft.input.text.hint.confirm": "Onaylamak için buraya tıkla",
   "economycraft.input.number.shift_hint": "x10 için Shift ile tıkla",
   "economycraft.input.number.allowed": "İzin verilen: %1$s - %2$s",
+  "economycraft.input.number.allowed_min": "İzin verilen: %1$s veya daha fazla",
   "economycraft.input.number.type.name": "Değer gir",
   "economycraft.input.number.type.desc": "Sayıyı elle gir",
   "economycraft.input.number.type.title": "Bir değer gir",

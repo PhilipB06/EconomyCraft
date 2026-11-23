@@ -66,6 +66,7 @@
   "economycraft.input.text.hint.confirm": "여기를 클릭하여 확인",
   "economycraft.input.number.shift_hint": "Shift+클릭으로 x10",
   "economycraft.input.number.allowed": "허용 범위: %1$s - %2$s",
+  "economycraft.input.number.allowed_min": "허용 범위: %1$s 이상",
   "economycraft.input.number.type.name": "값 입력",
   "economycraft.input.number.type.desc": "숫자를 직접 입력합니다",
   "economycraft.input.number.type.title": "값 입력",

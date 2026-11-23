@@ -78,6 +78,7 @@
   "economycraft.input.text.hint.confirm": "Нажмите здесь для подтверждения",
   "economycraft.input.number.shift_hint": "Shift + клик для x10",
   "economycraft.input.number.allowed": "Допустимо: %1$s - %2$s",
+  "economycraft.input.number.allowed_min": "Допустимо: %1$s или больше",
   "economycraft.input.number.type.name": "Ввести значение",
   "economycraft.input.number.type.desc": "Ввести число вручную",
   "economycraft.input.number.type.title": "Введите значение",

@@ -31,6 +31,8 @@ import java.util.regex.Pattern;
 public final class NumberInputUi {
     private NumberInputUi() {}
 
+    public static final long NO_MAX = Long.MAX_VALUE;
+
     private static final int[] MONEY_STEPS = {1000, 100, 10, 1};
     private static final int[] COUNT_STEPS = {512, 64, 8, 1};
     private static final int[] DECIMAL_STEPS = {1000, 100, 25, 1};
@@ -223,7 +225,9 @@ public final class NumberInputUi {
             display.setCount(1);
             List<Component> lore = new ArrayList<>();
             lore.add(MenuUiSupport.labeledValue(t, label, format.apply(value), MenuUiSupport.LABEL_PRIMARY_COLOR));
-            lore.add(MenuUiSupport.hint(t.tr("economycraft.input.number.allowed", format.apply(min), format.apply(max))));
+            lore.add(MenuUiSupport.hint(max == NO_MAX
+                    ? t.tr("economycraft.input.number.allowed_min", format.apply(min))
+                    : t.tr("economycraft.input.number.allowed", format.apply(min), format.apply(max))));
             display.set(DataComponents.CUSTOM_NAME, Component.literal(format.apply(value))
                     .withStyle(s -> s.withItalic(false).withBold(true).withColor(ChatFormatting.YELLOW)));
             display.set(DataComponents.LORE, new ItemLore(lore));
@@ -243,7 +247,9 @@ public final class NumberInputUi {
         }
 
         private void apply(long delta) {
-            value = Math.clamp(value + delta, min, max);
+            long next = value + delta;
+            if (((value ^ next) & (delta ^ next)) < 0) next = delta > 0 ? max : min;
+            value = Math.clamp(next, min, max);
             render();
         }
 

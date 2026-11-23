@@ -4,6 +4,6 @@
 - API: added `Translations` and `Translator` so addons can show their own text in each player's language.
 
 ### Improvements
-
+- `dynamic_prices.min_multiplier` and `dynamic_prices.max_multiplier` no longer stop at `100`.
 
 ### Fixes

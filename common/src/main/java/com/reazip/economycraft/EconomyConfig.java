@@ -127,7 +127,6 @@ public class EconomyConfig {
     public static final int MIN_TRANSACTION_LOG_RETENTION_DAYS = 1;
     public static final int WARN_TRANSACTION_LOG_RETENTION_DAYS = 90;
     public static final double MIN_DYNAMIC_PRICE_MULTIPLIER = 0.5;
-    public static final double MAX_DYNAMIC_PRICE_MULTIPLIER = 100.0;
     public static final int MIN_DYNAMIC_PRICE_UPDATE_MINUTES = 1;
     public static final String DEFAULT_CURRENCY_SYMBOL = "$";
     public static final int MAX_CURRENCY_SYMBOL_LENGTH = 16;
@@ -362,8 +361,8 @@ public class EconomyConfig {
 
     public static void normalizeDynamicPriceBounds() {
         DynamicPrices config = INSTANCE.dynamicPrices;
-        config.minMultiplier = clampMultiplierRange("dynamic_prices.min_multiplier", config.minMultiplier);
-        config.maxMultiplier = clampMultiplierRange("dynamic_prices.max_multiplier", config.maxMultiplier);
+        config.minMultiplier = clampMultiplier("dynamic_prices.min_multiplier", config.minMultiplier);
+        config.maxMultiplier = clampMultiplier("dynamic_prices.max_multiplier", config.maxMultiplier);
         if (config.maxMultiplier < config.minMultiplier) {
             LOGGER.warn("[EconomyCraft] dynamic_prices.max_multiplier ({}) is below dynamic_prices.min_multiplier ({}); raising it to match.",
                     config.maxMultiplier, config.minMultiplier);
@@ -371,8 +370,14 @@ public class EconomyConfig {
         }
     }
 
-    private static double clampMultiplierRange(String fieldName, double value) {
-        return clampRange(fieldName, value, MIN_DYNAMIC_PRICE_MULTIPLIER, MAX_DYNAMIC_PRICE_MULTIPLIER, "");
+    private static double clampMultiplier(String fieldName, double value) {
+        double clamped = Double.isNaN(value) ? MIN_DYNAMIC_PRICE_MULTIPLIER
+                : Math.clamp(value, MIN_DYNAMIC_PRICE_MULTIPLIER, Double.MAX_VALUE);
+        if (clamped != value) {
+            LOGGER.warn("[EconomyCraft] {} ({}) must be a number of at least {}; clamping to {}.",
+                    fieldName, value, MIN_DYNAMIC_PRICE_MULTIPLIER, clamped);
+        }
+        return clamped;
     }
 
     public static void save() {

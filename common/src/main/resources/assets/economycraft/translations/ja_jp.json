@@ -66,6 +66,7 @@
   "economycraft.input.text.hint.confirm": "ここをクリックして確定",
   "economycraft.input.number.shift_hint": "Shift+クリックで x10",
   "economycraft.input.number.allowed": "範囲：%1$s - %2$s",
+  "economycraft.input.number.allowed_min": "範囲：%1$s 以上",
   "economycraft.input.number.type.name": "値を入力",
   "economycraft.input.number.type.desc": "数値を直接入力します",
   "economycraft.input.number.type.title": "値を入力",
