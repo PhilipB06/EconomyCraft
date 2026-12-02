@@ -65,25 +65,25 @@ class TranslationBehaviorTest {
     @Test
     void polishPluralForms() {
         Translator pl = Translations.ofLanguage("pl_pl");
-        assertEquals("Sprzedano 1 przedmiot za $5.", pl.pluralString(SOLD, 1, 1, "$5"));
+        assertEquals("Sprzedano 1 przedmiot za $5", pl.pluralString(SOLD, 1, 1, "$5"));
         for (int few : new int[]{2, 3, 4, 22, 23, 24, 102, 1004}) {
-            assertEquals("Sprzedano " + few + " przedmioty za $5.", pl.pluralString(SOLD, few, few, "$5"));
+            assertEquals("Sprzedano " + few + " przedmioty za $5", pl.pluralString(SOLD, few, few, "$5"));
         }
         for (int many : new int[]{0, 5, 6, 10, 11, 12, 13, 14, 15, 20, 21, 25, 100, 101, 111, 112, 114, 1000}) {
-            assertEquals("Sprzedano " + many + " przedmiotów za $5.", pl.pluralString(SOLD, many, many, "$5"));
+            assertEquals("Sprzedano " + many + " przedmiotów za $5", pl.pluralString(SOLD, many, many, "$5"));
         }
     }
 
     @Test
     void germanEnglishAndChinesePluralForms() {
         Translator de = Translations.ofLanguage("de_de");
-        assertEquals("1 Gegenstand für $5 verkauft.", de.pluralString(SOLD, 1, 1, "$5"));
-        assertEquals("0 Gegenstände für $5 verkauft.", de.pluralString(SOLD, 0, 0, "$5"));
-        assertEquals("2 Gegenstände für $5 verkauft.", de.pluralString(SOLD, 2, 2, "$5"));
+        assertEquals("1 Gegenstand für $5 verkauft", de.pluralString(SOLD, 1, 1, "$5"));
+        assertEquals("0 Gegenstände für $5 verkauft", de.pluralString(SOLD, 0, 0, "$5"));
+        assertEquals("2 Gegenstände für $5 verkauft", de.pluralString(SOLD, 2, 2, "$5"));
 
         Translator en = Translations.ofLanguage("en_us");
-        assertEquals("Successfully sold 1 item for $5.", en.pluralString(SOLD, 1, 1, "$5"));
-        assertEquals("Successfully sold 21 items for $5.", en.pluralString(SOLD, 21, 21, "$5"));
+        assertEquals("Sold 1 item for $5", en.pluralString(SOLD, 1, 1, "$5"));
+        assertEquals("Sold 21 items for $5", en.pluralString(SOLD, 21, 21, "$5"));
 
         Translator zh = Translations.ofLanguage("zh_cn");
         assertEquals(zh.pluralString(SOLD, 1, "N", "$5"), zh.pluralString(SOLD, 7, "N", "$5"));
@@ -113,8 +113,8 @@ class TranslationBehaviorTest {
         Component message = de.plural(SOLD, 3, 3, "$5");
         TranslatableContents contents = (TranslatableContents) message.getContents();
         assertEquals(SOLD + ".other", contents.getKey());
-        assertEquals("%1$s Gegenstände für %2$s verkauft.", contents.getFallback());
-        assertEquals("3 Gegenstände für $5 verkauft.", message.getString());
+        assertEquals("%1$s Gegenstände für %2$s verkauft", contents.getFallback());
+        assertEquals("3 Gegenstände für $5 verkauft", message.getString());
     }
 
     @Test

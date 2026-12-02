@@ -12,6 +12,7 @@ import com.reazip.economycraft.api.v1.MutationSource;
 import com.reazip.economycraft.api.v1.PaymentResult;
 import com.reazip.economycraft.orders.OrderManager;
 import com.reazip.economycraft.auction.AuctionManager;
+import com.reazip.economycraft.autosell.AutosellManager;
 import com.reazip.economycraft.util.AsyncFileWriter;
 import com.reazip.economycraft.util.EconomyPaths;
 import com.reazip.economycraft.util.IdentityCompat;
@@ -91,6 +92,7 @@ public class EconomyManager {
     private final AuctionManager auctions;
     private final OrderManager orders;
     private final NotificationManager notifications;
+    private final AutosellManager autosell;
     private final Map<UUID, String> displayed = new ConcurrentHashMap<>();
     private final Set<UUID> scheduledProfileLookups = ConcurrentHashMap.newKeySet();
     private final Set<UUID> loggedUnresolvedNames = ConcurrentHashMap.newKeySet();
@@ -138,6 +140,7 @@ public class EconomyManager {
         this.auctions = new AuctionManager(server);
         this.orders = new OrderManager(server);
         this.notifications = new NotificationManager(server);
+        this.autosell = new AutosellManager(server);
         this.prices = new PriceRegistry(server);
         this.dynamicPrices = new DynamicPriceEngine(dataDir);
         dynamicPrices.refresh(server, balances);
@@ -696,6 +699,10 @@ public class EconomyManager {
         return deliveries;
     }
 
+    public AutosellManager getAutosell() {
+        return autosell;
+    }
+
     public NotificationManager getNotifications() {
         return notifications;
     }
@@ -743,6 +750,7 @@ public class EconomyManager {
         orders.removeAllFor(id);
         deliveries.removeAll(id);
         notifications.clear(id);
+        autosell.removePlayer(id);
         lastDaily.remove(id);
         dailySells.remove(id);
         stats.remove(id);

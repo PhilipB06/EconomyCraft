@@ -9,7 +9,10 @@ import com.reazip.economycraft.PriceRegistry;
 import com.reazip.economycraft.SellService;
 import com.reazip.economycraft.api.v1.Translations;
 import com.reazip.economycraft.api.v1.Translator;
+import com.reazip.economycraft.autosell.AutosellManager;
+import com.reazip.economycraft.autosell.AutosellUi;
 import com.reazip.economycraft.shop.ShopDisplay;
+import com.reazip.economycraft.util.ChatCompat;
 import com.reazip.economycraft.util.ClickKind;
 import com.reazip.economycraft.util.CompatMenu;
 import com.reazip.economycraft.util.EconomyPermissions;
@@ -39,6 +42,7 @@ public final class SellUi {
     private static final int NAV_SHULKER = 2;
     private static final int NAV_FILL = 3;
     private static final int NAV_HELP = 4;
+    private static final int NAV_AUTOSELL = 5;
     private static final int NAV_MENU = 7;
     private static final int NAV_CONFIRM = 8;
     private static final int NAV_ROW_SLOTS = 9;
@@ -191,6 +195,10 @@ public final class SellUi {
                     MenuUiSupport.toggleOption(t.tr("economycraft.sell.shulker.contents_only"), shulkerMode == ShulkerSellMode.CONTENTS_ONLY),
                     MenuUiSupport.toggleOption(t.tr("economycraft.sell.shulker.everything"), shulkerMode == ShulkerSellMode.EVERYTHING)));
 
+            if (AutosellManager.isAvailable()) {
+                navContainer.setItem(NAV_AUTOSELL, AutosellUi.sellPageButton(t, manager, viewer));
+            }
+
             navContainer.setItem(NAV_MENU, MenuUiSupport.mainMenuButton(t));
 
             SellPreview preview = previewTotals();
@@ -244,19 +252,16 @@ public final class SellUi {
         }
 
         private static final class SaleTotals {
-            int orderGiven;
-            long orderPayout;
-            int serverSold;
-            long serverPayout;
+            final SaleSummary summary = new SaleSummary();
             int limitBlocked;
             int balanceBlocked;
             int shulkerBoxesKept;
         }
 
         private void sellStack(ServerPlayer player, ItemStack stack, long unitSell, SaleTotals totals) {
+            ItemStack sold = stack.copyWithCount(1);
             SellService.SaleSplit split = SellService.sellHandWithRouting(manager, player, stack, stack.getCount(), unitSell);
-            totals.orderGiven += split.orderGiven();
-            totals.orderPayout += split.orderPayout();
+            totals.summary.add(sold, split.orderGiven(), split.orderPayout());
             if (split.serverRemaining() <= 0) return;
 
             Long potential = ShopDisplay.safeMultiply(unitSell, split.serverRemaining());
@@ -278,8 +283,7 @@ public final class SellUi {
             if (EconomyConfig.get().selling.dailyLimit > 0) {
                 manager.recordDailySell(player.getUUID(), potential);
             }
-            totals.serverSold += split.serverRemaining();
-            totals.serverPayout += potential;
+            totals.summary.add(sold, split.serverRemaining(), potential);
             stack.shrink(split.serverRemaining());
         }
 
@@ -326,11 +330,10 @@ public final class SellUi {
                 if (stack.isEmpty()) depositContainer.setItem(i, ItemStack.EMPTY);
             }
 
-            int totalSold = totals.orderGiven + totals.serverSold;
+            int totalSold = totals.summary.count();
             if (totalSold > 0) {
                 EconomySounds.success(player);
-                long totalPayout = totals.orderPayout + totals.serverPayout;
-                player.sendSystemMessage(SellTexts.sold(t, totalSold, totalPayout, totals.orderGiven));
+                ChatCompat.sendPopup(player, totals.summary.message(t));
             }
 
             if (totals.limitBlocked > 0) {
@@ -365,6 +368,9 @@ public final class SellUi {
                     } else if (navSlot == NAV_SHULKER) {
                         EconomySounds.click((ServerPlayer) player);
                         cycleShulkerMode();
+                    } else if (navSlot == NAV_AUTOSELL && AutosellManager.isAvailable()) {
+                        EconomySounds.click((ServerPlayer) player);
+                        AutosellUi.open((ServerPlayer) player, manager, true);
                     } else if (navSlot == NAV_MENU) {
                         EconomySounds.click((ServerPlayer) player);
                         MenuUiSupport.close((ServerPlayer) player);

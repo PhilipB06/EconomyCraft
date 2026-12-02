@@ -118,6 +118,8 @@ public final class AdminSettingsUi {
         SELL(Category.SHOP, false),
         DAILY_SELL_LIMIT(Category.SHOP, true),
         WORTH(Category.SHOP, false),
+        AUTOSELL(Category.SHOP, false),
+        AUTOSELL_MAX_ITEMS(Category.SHOP, false),
         DYNAMIC_PRICES(Category.DYNAMIC_PRICES, false),
         DYNAMIC_PRICE_MIN_MULT(Category.DYNAMIC_PRICES, false),
         DYNAMIC_PRICE_MAX_MULT(Category.DYNAMIC_PRICES, false),
@@ -306,6 +308,9 @@ public final class AdminSettingsUi {
                 case ORDERS -> toggleItem(setting, config.orders.enabled);
                 case SELL -> toggleItem(setting, config.selling.enabled);
                 case WORTH -> toggleItem(setting, config.selling.worthEnabled);
+                case AUTOSELL -> toggleItem(setting, config.autosell.enabled);
+                case AUTOSELL_MAX_ITEMS -> valueItem(setting, Items.HOPPER_MINECART,
+                        Component.literal(String.valueOf(config.autosell.maxItems)));
                 case STANDALONE -> toggleItem(setting, config.commands.standalone);
                 case STANDALONE_ADMIN -> toggleItem(setting, config.commands.standaloneAdmin);
                 case TRANSACTION_LOG -> toggleItem(setting, config.transactionLog.enabled);
@@ -439,8 +444,13 @@ public final class AdminSettingsUi {
 
         private void editWhole(Setting setting, long current, long min, int[] steps, LongFunction<String> format, Item icon,
                                java.util.function.LongConsumer apply, boolean refreshPrices) {
+            editWhole(setting, current, min, Integer.MAX_VALUE, steps, format, icon, apply, refreshPrices);
+        }
+
+        private void editWhole(Setting setting, long current, long min, long max, int[] steps, LongFunction<String> format,
+                               Item icon, java.util.function.LongConsumer apply, boolean refreshPrices) {
             NumberInputUi.openWhole(viewer, setting.label(t), new ItemStack(icon), setting.label(t), current,
-                    min, Integer.MAX_VALUE, steps, format, setting.hasExtra ? setting.extra(t) : null,
+                    min, max, steps, format, setting.hasExtra ? setting.extra(t) : null,
                     (p, next) -> {
                         apply.accept(next);
                         save(p);
@@ -583,6 +593,15 @@ public final class AdminSettingsUi {
                     save(viewer);
                     render();
                 }
+                case AUTOSELL -> {
+                    config.autosell.enabled = !config.autosell.enabled;
+                    save(viewer);
+                    render();
+                }
+                case AUTOSELL_MAX_ITEMS -> editWhole(setting, config.autosell.maxItems,
+                        EconomyConfig.MIN_AUTOSELL_ITEMS, EconomyConfig.MAX_AUTOSELL_ITEMS, new int[]{10, 5, 1},
+                        String::valueOf, Items.HOPPER_MINECART,
+                        v -> EconomyConfig.get().autosell.maxItems = (int) v, false);
                 case STANDALONE -> {
                     config.commands.standalone = !config.commands.standalone;
                     save(viewer);

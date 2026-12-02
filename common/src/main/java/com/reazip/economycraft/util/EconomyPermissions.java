@@ -24,7 +24,7 @@ public final class EconomyPermissions {
                 "economycraft.command.menu", "economycraft.command.balance", "economycraft.command.pay",
                 "economycraft.command.shop", "economycraft.command.auction", "economycraft.command.sell",
                 "economycraft.command.orders", "economycraft.command.deliveries", "economycraft.command.daily",
-                "economycraft.command.transactions", "economycraft.command.worth"
+                "economycraft.command.transactions", "economycraft.command.worth", "economycraft.command.autosell"
         };
         public static final String COMMAND_MENU = COMMAND_ALL[0];
         public static final String COMMAND_BALANCE = COMMAND_ALL[1];
@@ -37,6 +37,7 @@ public final class EconomyPermissions {
         public static final String COMMAND_DAILY = COMMAND_ALL[8];
         public static final String COMMAND_TRANSACTIONS = COMMAND_ALL[9];
         public static final String COMMAND_WORTH = COMMAND_ALL[10];
+        public static final String COMMAND_AUTOSELL = COMMAND_ALL[11];
     }
 
     public interface Backend {

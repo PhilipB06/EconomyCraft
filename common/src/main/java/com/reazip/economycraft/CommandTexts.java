@@ -32,19 +32,12 @@ public final class CommandTexts {
         return t.plural("economycraft.command.removeplayer.many", count, count).withStyle(ChatFormatting.GREEN);
     }
 
-    public static Component listedItem(Translator t, long price, long tax) {
-        String money = EconomyCraft.formatMoneyChat(price);
-        return (tax > 0
-                ? t.tr("economycraft.command.auction.listed_with_tax", money, EconomyCraft.formatMoneyChat(price + tax))
-                : t.tr("economycraft.command.auction.listed", money))
-                .withStyle(ChatFormatting.GREEN);
+    public static Component listedItem(Translator t, long price) {
+        return t.tr("economycraft.command.auction.listed", EconomyCraft.formatMoneyChat(price)).withStyle(ChatFormatting.GREEN);
     }
 
-    public static Component createdRequest(Translator t, long price, long tax) {
-        return (tax > 0
-                ? t.tr("economycraft.command.orders.created_with_tax", EconomyCraft.formatMoneyChat(price - tax))
-                : t.tr("economycraft.command.orders.created"))
-                .withStyle(ChatFormatting.GREEN);
+    public static Component createdRequest(Translator t) {
+        return t.tr("economycraft.command.orders.created").withStyle(ChatFormatting.GREEN);
     }
 
     public static @Nullable Component worth(Translator t, Component itemName, int amount, boolean buyable,

@@ -5,6 +5,7 @@ import com.reazip.economycraft.api.v1.Translations;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.ClickEvent;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.protocol.game.ClientboundSetActionBarTextPacket;
 import net.minecraft.server.level.ServerPlayer;
 import org.slf4j.Logger;
 
@@ -26,6 +27,10 @@ public final class ChatCompat {
     private static volatile Constructor<?> enumCtorComponent;
     private static volatile Constructor<?> nestedCtorString;
     private static volatile Constructor<?> nestedCtorComponent;
+
+    public static void sendPopup(ServerPlayer player, Component message) {
+        player.connection.send(new ClientboundSetActionBarTextPacket(message));
+    }
 
     public static ClickEvent runCommandEvent(String cmd) {
         ensureScanned();

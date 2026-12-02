@@ -8,20 +8,13 @@ import net.minecraft.network.chat.Component;
 public final class OrdersTexts {
     private OrdersTexts() {}
 
-    public static Component requested(Translator t, int amount, Component itemName, long price, long tax) {
-        String money = EconomyCraft.formatMoneyChat(price);
-        return (tax > 0
-                ? t.tr("economycraft.orders.message.requested_with_tax", amount, itemName, money,
-                        EconomyCraft.formatMoneyChat(price - tax))
-                : t.tr("economycraft.orders.message.requested", amount, itemName, money))
+    public static Component requested(Translator t, int amount, Component itemName, long price) {
+        return t.tr("economycraft.orders.message.requested", amount, itemName, EconomyCraft.formatMoneyChat(price))
                 .withStyle(ChatFormatting.GREEN);
     }
 
-    public static Component fulfilled(Translator t, int given, Component itemName, String requesterName, long payout, int remaining) {
-        String money = EconomyCraft.formatMoneyChat(payout);
-        return (remaining > 0
-                ? t.tr("economycraft.orders.message.fulfilled_remaining", given, itemName, requesterName, money, remaining)
-                : t.tr("economycraft.orders.message.fulfilled", given, itemName, requesterName, money))
+    public static Component fulfilled(Translator t, int given, Component itemName, String requesterName, long payout) {
+        return t.tr("economycraft.orders.message.fulfilled", given, itemName, requesterName, EconomyCraft.formatMoneyChat(payout))
                 .withStyle(ChatFormatting.GREEN);
     }
 

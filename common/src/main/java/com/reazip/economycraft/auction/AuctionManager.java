@@ -7,6 +7,7 @@ import com.mojang.logging.LogUtils;
 import com.reazip.economycraft.EconomyConfig;
 import com.reazip.economycraft.EconomyCraft;
 import com.reazip.economycraft.util.AsyncFileWriter;
+import com.reazip.economycraft.util.ChatCompat;
 import com.reazip.economycraft.util.EconomyPaths;
 import com.reazip.economycraft.util.ExpirationUtil;
 import com.reazip.economycraft.util.IdentityCompat;
@@ -138,7 +139,7 @@ public class AuctionManager {
                 EconomyCraft.formatMoneyChat(price)).withStyle(ChatFormatting.GREEN);
 
         EconomySounds.moneyReceived(seller);
-        seller.sendSystemMessage(msg);
+        ChatCompat.sendPopup(seller, msg);
     }
 
     public int countActive(UUID player) {

@@ -21,7 +21,7 @@ A server-side economy for Fabric and NeoForge.
 | **Deliveries**    | Items that couldn't be delivered directly (full inventory/completed while offline).                                      |
 | **Transactions**  | Your recent balance history.                                                                                             |
 
-Each screen also has a command: `/bal`, `/pay`, `/daily`, `/shop`, `/ah`, `/auction`, `/sell`, `/worth`, `/orders`, `/deliveries`, `/transactions`.
+Each screen also has a command: `/bal`, `/pay`, `/daily`, `/shop`, `/ah`, `/auction`, `/sell`, `/autosell`, `/worth`, `/orders`, `/deliveries`, `/transactions`.
 
 Amounts can be typed as shorthand in commands and menus: `500`, `1.5k`, `20M`, `3B`, `2T`, `2.5Qa`, `1Qi`.
 
@@ -111,6 +111,7 @@ Admin nodes default to OP, command nodes default to everyone. A permission plugi
 | `economycraft.command.daily`        | `/daily`            |
 | `economycraft.command.transactions` | `/transactions`     |
 | `economycraft.command.worth`        | `/worth`            |
+| `economycraft.command.autosell`     | `/autosell`         |
 
 ---
 
@@ -139,6 +140,8 @@ On a server they are in `config/economycraft/`, in singleplayer in `saves/<world
 | `selling.enabled`                  | `true`                | Enable selling.                                                                                          |
 | `selling.daily_limit`              | `10000`               | Most a player can earn per day from selling. `0` disables the limit.                                     |
 | `selling.worth_enabled`            | `true`                | Enable item value lookups (`/worth`).                                                                    |
+| `autosell.enabled`                 | `true`                | Let players autosell items they pick up.                                                                 |
+| `autosell.max_items`               | `5`                   | Most items on one player's autosell list, `1` to `45`.                                                   |
 | `dynamic_prices.enabled`           | `false`               | Scale shop buy prices with the economy. See [Dynamic shop pricing](#dynamic-shop-pricing).               |
 | `dynamic_prices.min_multiplier`    | `0.5`                 | Lowest price scale. Minimum `0.5`.                                                       |
 | `dynamic_prices.max_multiplier`    | `5.0`                 | Highest price scale. Minimum `0.5`.                                                      |

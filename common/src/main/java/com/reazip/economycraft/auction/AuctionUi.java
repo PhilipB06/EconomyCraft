@@ -84,7 +84,7 @@ public final class AuctionUi {
             case OK -> {
                 EconomySounds.success(player);
                 String sellerName = MenuUiSupport.resolvePlayerName(server, result.seller());
-                player.sendSystemMessage(t.tr("economycraft.auction.message.purchased", result.item().getCount(),
+                ChatCompat.sendPopup(player, t.tr("economycraft.auction.message.purchased", result.item().getCount(),
                                 Translations.itemName(result.item()), sellerName, EconomyCraft.formatMoneyChat(result.totalPaid()))
                         .withStyle(ChatFormatting.GREEN));
                 if (result.stored()) {
@@ -119,7 +119,7 @@ public final class AuctionUi {
         switch (result.status()) {
             case OK -> {
                 EconomySounds.itemPickedUp(player);
-                player.sendSystemMessage(t.tr("economycraft.auction.message.removed").withStyle(ChatFormatting.GREEN));
+                ChatCompat.sendPopup(player, t.tr("economycraft.auction.message.removed").withStyle(ChatFormatting.GREEN));
                 if (result.stored()) {
                     ChatCompat.sendClaimPrompt(player, t.tr("economycraft.common.prompt.item_stored"));
                 }
@@ -235,9 +235,8 @@ public final class AuctionUi {
         listing.expiresAt = ExpirationUtil.expiresAt(listing.createdAt, EconomyConfig.get().auction.expirationHours);
         auctions.addListing(listing);
 
-        long tax = MoneyMath.tax(price);
         EconomySounds.success(player);
-        player.sendSystemMessage(AuctionTexts.listed(t, amount, Translations.itemName(prototype), price, tax));
+        ChatCompat.sendPopup(player, AuctionTexts.listed(t, amount, Translations.itemName(prototype), price));
         open(player, auctions);
     }
 

@@ -7,6 +7,7 @@ import com.reazip.economycraft.auction.AuctionUi;
 import com.reazip.economycraft.orders.OrdersUi;
 import com.reazip.economycraft.sell.SellUi;
 import com.reazip.economycraft.shop.ShopUi;
+import com.reazip.economycraft.util.ChatCompat;
 import com.reazip.economycraft.util.ClickKind;
 import com.reazip.economycraft.util.CompatMenu;
 import com.reazip.economycraft.util.EconomyPermissions;
@@ -100,12 +101,12 @@ public final class HubUi {
         var payment = eco.pay(player.getUUID(), target.id(), amount, EconomySources.PLAYER_PAYMENT);
         if (payment.successful()) {
             EconomySounds.success(player);
-            player.sendSystemMessage(t.tr("economycraft.pay.sent", EconomyCraft.formatMoneyChat(amount), target.name())
+            ChatCompat.sendPopup(player, t.tr("economycraft.pay.sent", EconomyCraft.formatMoneyChat(amount), target.name())
                     .withStyle(ChatFormatting.GREEN));
             ServerPlayer online = player.level().getServer().getPlayerList().getPlayer(target.id());
             if (online != null) {
                 EconomySounds.moneyReceived(online);
-                online.sendSystemMessage(Translations.of(online).tr("economycraft.pay.received", player.getName().getString(), EconomyCraft.formatMoneyChat(amount)).withStyle(ChatFormatting.GREEN));
+                ChatCompat.sendPopup(online, Translations.of(online).tr("economycraft.pay.received", player.getName().getString(), EconomyCraft.formatMoneyChat(amount)).withStyle(ChatFormatting.GREEN));
             }
         } else {
             EconomySounds.failure(player);
@@ -311,7 +312,7 @@ public final class HubUi {
                         boolean alreadyClaimed = eco.hasClaimedDailyToday(viewer.getUUID());
                         if (eco.claimDaily(viewer.getUUID())) {
                             EconomySounds.dailyReward(viewer);
-                            viewer.sendSystemMessage(t.tr("economycraft.daily.claimed", EconomyCraft.formatMoneyChat(config.economy.dailyReward)).withStyle(ChatFormatting.GREEN));
+                            ChatCompat.sendPopup(viewer, t.tr("economycraft.daily.claimed", EconomyCraft.formatMoneyChat(config.economy.dailyReward)).withStyle(ChatFormatting.GREEN));
                         } else if (alreadyClaimed) {
                             EconomySounds.failure(viewer);
                             viewer.sendSystemMessage(MenuUiSupport.line(t.tr("economycraft.hub.daily.error.already_claimed"),

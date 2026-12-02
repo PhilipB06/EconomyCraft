@@ -8,12 +8,8 @@ import net.minecraft.network.chat.Component;
 public final class AuctionTexts {
     private AuctionTexts() {}
 
-    public static Component listed(Translator t, int amount, Component itemName, long price, long tax) {
-        String money = EconomyCraft.formatMoneyChat(price);
-        return (tax > 0
-                ? t.tr("economycraft.auction.message.listed_with_tax", amount, itemName, money,
-                        EconomyCraft.formatMoneyChat(price + tax))
-                : t.tr("economycraft.auction.message.listed", amount, itemName, money))
+    public static Component listed(Translator t, int amount, Component itemName, long price) {
+        return t.tr("economycraft.auction.message.listed", amount, itemName, EconomyCraft.formatMoneyChat(price))
                 .withStyle(ChatFormatting.GREEN);
     }
 }

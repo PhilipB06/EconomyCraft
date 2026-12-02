@@ -92,7 +92,29 @@ class EnglishParityTest {
             "economycraft.shop.search.title",
             "economycraft.common.left_click",
             "economycraft.common.you",
-            "economycraft.admin.players.remove.warning");
+            "economycraft.admin.players.remove.warning",
+            "economycraft.autosell.name",
+            "economycraft.autosell.desc",
+            "economycraft.autosell.listed",
+            "economycraft.autosell.help.prices",
+            "economycraft.autosell.help.limit",
+            "economycraft.autosell.add.desc",
+            "economycraft.autosell.add.carried",
+            "economycraft.autosell.item.remove",
+            "economycraft.autosell.item.not_sellable",
+            "economycraft.autosell.pick_title",
+            "economycraft.autosell.message.limit_reached",
+            "economycraft.autosell.message.balance_full",
+            "economycraft.autosell.message.disabled",
+            "economycraft.autosell.command.open_failed",
+            "economycraft.admin.settings.autosell.name",
+            "economycraft.admin.settings.autosell.desc",
+            "economycraft.admin.settings.autosell_max_items.name",
+            "economycraft.admin.settings.autosell_max_items.desc",
+            "economycraft.sell.message.sold.one",
+            "economycraft.sell.message.sold.other",
+            "economycraft.sell.message.shulker_kept.one",
+            "economycraft.sell.message.shulker_kept.other");
     private static final Set<String> EXERCISED = new TreeSet<>();
     private static Translator en;
 
@@ -228,16 +250,20 @@ class EnglishParityTest {
     void sellSummaryMessages() {
         for (int count : COUNTS) {
             for (long amount : AMOUNTS) {
-                for (int orders : new int[]{0, 1, 5, 64}) {
-                    same("sold " + count + "/" + amount + "/" + orders,
-                            LegacyEnglish.sellSold(count, amount, orders), SellTexts.sold(en, count, amount, orders));
-                }
                 same("limit " + count + "/" + amount,
                         LegacyEnglish.sellLimitBlocked(count, amount), SellTexts.limitBlocked(en, count, amount));
             }
             same("balance blocked " + count, LegacyEnglish.sellBalanceBlocked(count), SellTexts.balanceBlocked(en, count));
-            same("shulker kept " + count, LegacyEnglish.sellShulkerBoxesKept(count), SellTexts.shulkerBoxesKept(en, count));
         }
+    }
+
+    @Test
+    @Order(1)
+    void sellSoldWording() {
+        assertEquals("Sold 3x String for $3", SellTexts.sold(en, Component.literal("String"), 3, 3).getString());
+        assertEquals("Sold 5 items for $5", SellTexts.sold(en, null, 5, 5).getString());
+        assertEquals("1 shulker box was not sold: it has unsellable contents.", SellTexts.shulkerBoxesKept(en, 1).getString());
+        assertEquals("2 shulker boxes were not sold: they have unsellable contents.", SellTexts.shulkerBoxesKept(en, 2).getString());
     }
 
     @Test
@@ -368,14 +394,12 @@ class EnglishParityTest {
                 for (Component name : ITEM_NAMES) {
                     Component shown = Translations.plainName(name);
                     for (int amount : new int[]{1, 2, 64}) {
-                        same("listed", LegacyEnglish.auctionListed(amount, name.getString(), price, tax),
-                                AuctionTexts.listed(en, amount, shown, price, tax));
-                        same("requested", LegacyEnglish.ordersRequested(amount, name.getString(), price + tax, tax),
-                                OrdersTexts.requested(en, amount, shown, price + tax, tax));
-                        for (int remaining : new int[]{0, 1, 12}) {
-                            same("fulfilled", LegacyEnglish.ordersFulfilled(amount, name.getString(), "Steve", price, remaining),
-                                    OrdersTexts.fulfilled(en, amount, shown, "Steve", price, remaining));
-                        }
+                        same("listed", LegacyEnglish.auctionListed(amount, name.getString(), price, 0),
+                                AuctionTexts.listed(en, amount, shown, price));
+                        same("requested", LegacyEnglish.ordersRequested(amount, name.getString(), price + tax, 0),
+                                OrdersTexts.requested(en, amount, shown, price + tax));
+                        same("fulfilled", LegacyEnglish.ordersFulfilled(amount, name.getString(), "Steve", price, 0),
+                                OrdersTexts.fulfilled(en, amount, shown, "Steve", price));
                     }
                 }
             }
@@ -435,9 +459,8 @@ class EnglishParityTest {
         }
         for (long price : AMOUNTS) {
             for (long tax : new long[]{0, 1, 250}) {
-                same("listed item", LegacyEnglish.cmdListedItem(price, tax), CommandTexts.listedItem(en, price, tax));
-                same("created request", LegacyEnglish.cmdCreatedRequest(price + tax, tax),
-                        CommandTexts.createdRequest(en, price + tax, tax));
+                same("listed item", LegacyEnglish.cmdListedItem(price, 0), CommandTexts.listedItem(en, price));
+                same("created request", LegacyEnglish.cmdCreatedRequest(price + tax, 0), CommandTexts.createdRequest(en));
             }
         }
 

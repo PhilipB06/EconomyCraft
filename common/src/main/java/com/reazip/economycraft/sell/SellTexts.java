@@ -5,6 +5,7 @@ import com.reazip.economycraft.api.v1.Translator;
 import com.reazip.economycraft.util.MenuUiSupport;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
+import org.jetbrains.annotations.Nullable;
 
 public final class SellTexts {
     private SellTexts() {}
@@ -21,10 +22,10 @@ public final class SellTexts {
         return t.tr("economycraft.sell.message.disabled").withStyle(ChatFormatting.RED);
     }
 
-    public static Component sold(Translator t, int totalSold, long totalPayout, int orderGiven) {
+    public static Component sold(Translator t, @Nullable Component item, int totalSold, long totalPayout) {
         String payout = EconomyCraft.formatMoneyChat(totalPayout);
-        return (orderGiven > 0
-                ? t.plural("economycraft.sell.message.sold_with_orders", totalSold, totalSold, payout, orderGiven)
+        return (item != null
+                ? t.tr("economycraft.shop.message.sold", totalSold, item, payout)
                 : t.plural("economycraft.sell.message.sold", totalSold, totalSold, payout))
                 .withStyle(ChatFormatting.GREEN);
     }

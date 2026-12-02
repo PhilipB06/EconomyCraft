@@ -90,13 +90,6 @@ final class LegacyEnglish {
         return Component.literal("Selling is disabled.").withStyle(ChatFormatting.RED);
     }
 
-    static Component sellSold(int totalSold, long totalPayout, int orderGiven) {
-        return Component.literal("Successfully sold " + totalSold + " item" + (totalSold == 1 ? "" : "s") +
-                        " for " + EconomyCraft.formatMoneyChat(totalPayout) +
-                        (orderGiven > 0 ? " (" + orderGiven + " to open orders for a better price)" : "") + ".")
-                .withStyle(ChatFormatting.GREEN);
-    }
-
     static Component sellLimitBlocked(int limitBlocked, long remaining) {
         return Component.literal(limitBlocked + " item" + (limitBlocked == 1 ? " was" : "s were") +
                         " not sold: daily sell limit reached" +
@@ -108,13 +101,6 @@ final class LegacyEnglish {
         return Component.literal(balanceBlocked + " item"
                         + (balanceBlocked == 1 ? " was" : "s were")
                         + " not sold: your balance is too high to receive the payout.")
-                .withStyle(ChatFormatting.RED);
-    }
-
-    static Component sellShulkerBoxesKept(int shulkerBoxesKept) {
-        return Component.literal(shulkerBoxesKept + " shulker box"
-                        + (shulkerBoxesKept == 1 ? " was not sold: it still has" : "es were not sold: they still have")
-                        + " unsellable contents.")
                 .withStyle(ChatFormatting.RED);
     }
 

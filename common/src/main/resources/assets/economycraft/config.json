@@ -28,6 +28,10 @@
     "daily_limit": 10000,
     "worth_enabled": true
   },
+  "autosell": {
+    "enabled": true,
+    "max_items": 5
+  },
   "dynamic_prices": {
     "enabled": false,
     "min_multiplier": 0.5,

@@ -610,7 +610,7 @@ public final class ShopUi {
             boolean stored = giveToPlayer(base, amount);
 
             EconomySounds.success(viewer);
-            viewer.sendSystemMessage(t.tr("economycraft.shop.message.purchased", amount, Translations.itemName(base), EconomyCraft.formatMoneyChat(total))
+            ChatCompat.sendPopup(viewer, t.tr("economycraft.shop.message.purchased", amount, Translations.itemName(base), EconomyCraft.formatMoneyChat(total))
                     .withStyle(ChatFormatting.GREEN));
 
             if (stored) {
@@ -671,7 +671,7 @@ public final class ShopUi {
             SellService.removeMatching(viewer, prices, entry, toSell, excludeEnchanted);
 
             EconomySounds.success(viewer);
-            viewer.sendSystemMessage(t.tr("economycraft.shop.message.sold", toSell, shownName, EconomyCraft.formatMoneyChat(total))
+            ChatCompat.sendPopup(viewer, t.tr("economycraft.shop.message.sold", toSell, shownName, EconomyCraft.formatMoneyChat(total))
                     .withStyle(ChatFormatting.GREEN));
             updatePage();
         }

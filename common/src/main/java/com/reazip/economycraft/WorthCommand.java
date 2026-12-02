@@ -6,6 +6,7 @@ import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import com.reazip.economycraft.PriceRegistry.PriceEntry;
 import com.reazip.economycraft.shop.ShopDisplay;
+import com.reazip.economycraft.util.ChatCompat;
 import com.reazip.economycraft.util.ItemArgumentCompat;
 import com.reazip.economycraft.api.v1.Translations;
 import com.reazip.economycraft.api.v1.Translator;
@@ -84,7 +85,7 @@ public final class WorthCommand {
 
         ServerPlayer executor = tryGetPlayer(source);
         if (executor != null) {
-            executor.sendSystemMessage(msg);
+            ChatCompat.sendPopup(executor, msg);
         } else {
             source.sendSuccess(() -> msg, false);
         }

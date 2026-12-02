@@ -21,6 +21,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.function.BiConsumer;
 import java.util.function.Consumer;
+import java.util.function.Function;
 import java.util.function.Predicate;
 
 public final class ItemPickerUi {
@@ -37,25 +38,33 @@ public final class ItemPickerUi {
 
     public static void open(ServerPlayer player, Component title, Source source, @Nullable Predicate<ItemStack> filter,
                             BiConsumer<ServerPlayer, Choice> onPick, Consumer<ServerPlayer> onCancel) {
-        open(player, title, source, filter, false, null, 0, onPick, onCancel);
+        open(player, title, source, filter, false, null, null, 0, onPick, onCancel);
+    }
+
+    public static void open(ServerPlayer player, Component title, Source source, @Nullable Predicate<ItemStack> filter,
+                            Function<ItemStack, List<Component>> details,
+                            BiConsumer<ServerPlayer, Choice> onPick, Consumer<ServerPlayer> onCancel) {
+        open(player, title, source, filter, false, details, null, 0, onPick, onCancel);
     }
 
     public static void open(ServerPlayer player, Component title, Source source, @Nullable Predicate<ItemStack> filter,
                             boolean mainMenu, BiConsumer<ServerPlayer, Choice> onPick, Consumer<ServerPlayer> onCancel) {
-        open(player, title, source, filter, mainMenu, null, 0, onPick, onCancel);
+        open(player, title, source, filter, mainMenu, null, null, 0, onPick, onCancel);
     }
 
     private static void open(ServerPlayer player, Component title, Source source, @Nullable Predicate<ItemStack> filter,
-                             boolean mainMenu, @Nullable String query, int page,
+                             boolean mainMenu, @Nullable Function<ItemStack, List<Component>> details,
+                             @Nullable String query, int page,
                              BiConsumer<ServerPlayer, Choice> onPick, Consumer<ServerPlayer> onCancel) {
         MenuUiSupport.openMenu(player, title, (id, inv) ->
-                new PickerMenu(id, inv, player, title, source, filter, mainMenu, query, page, onPick, onCancel));
+                new PickerMenu(id, inv, player, title, source, filter, mainMenu, details, query, page, onPick, onCancel));
     }
 
     private static class PickerMenu extends CompatMenu {
         private final Component title;
         private final Source source;
         private final boolean mainMenu;
+        @Nullable private final Function<ItemStack, List<Component>> details;
         @Nullable private final Predicate<ItemStack> filter;
         @Nullable private final String query;
         private final BiConsumer<ServerPlayer, Choice> onPick;
@@ -70,20 +79,23 @@ public final class ItemPickerUi {
         private int page;
 
         PickerMenu(int id, Inventory inv, ServerPlayer viewer, Component title, Source source,
-                   @Nullable Predicate<ItemStack> filter, boolean mainMenu, @Nullable String query, int page,
+                   @Nullable Predicate<ItemStack> filter, boolean mainMenu,
+                   @Nullable Function<ItemStack, List<Component>> details, @Nullable String query, int page,
                    BiConsumer<ServerPlayer, Choice> onPick, Consumer<ServerPlayer> onCancel) {
-            this(id, inv, viewer, title, source, filter, mainMenu, query, page, onPick, onCancel,
+            this(id, inv, viewer, title, source, filter, mainMenu, details, query, page, onPick, onCancel,
                     collect(viewer, source, filter, query));
         }
 
         private PickerMenu(int id, Inventory inv, ServerPlayer viewer, Component title, Source source,
-                           @Nullable Predicate<ItemStack> filter, boolean mainMenu, @Nullable String query, int page,
+                           @Nullable Predicate<ItemStack> filter, boolean mainMenu,
+                           @Nullable Function<ItemStack, List<Component>> details, @Nullable String query, int page,
                            BiConsumer<ServerPlayer, Choice> onPick, Consumer<ServerPlayer> onCancel,
                            List<Choice> resolved) {
             super(MenuUiSupport.getMenuType(MenuUiSupport.requiredRows(resolved.size())), id);
             this.title = title;
             this.source = source;
             this.mainMenu = mainMenu;
+            this.details = details;
             this.filter = filter;
             this.query = query;
             this.onPick = onPick;
@@ -172,6 +184,7 @@ public final class ItemPickerUi {
                     lore.add(MenuUiSupport.labeledValue(t, t.tr("economycraft.picker.item.you_have"), String.valueOf(choice.heldCount()),
                             MenuUiSupport.LABEL_PRIMARY_COLOR));
                 }
+                if (details != null) lore.addAll(details.apply(choice.prototype()));
                 lore.add(MenuUiSupport.labeledValue(t, t.tr("economycraft.common.click"), t.tr("economycraft.picker.item.choose"), MenuUiSupport.LABEL_SECONDARY_COLOR));
                 display.set(DataComponents.LORE, new ItemLore(lore));
                 container.setItem(i, display);
@@ -245,10 +258,10 @@ public final class ItemPickerUi {
             if (slot == nav + 8) {
                 EconomySounds.click(viewer);
                 if (searching()) {
-                    open(viewer, title, source, filter, mainMenu, null, 0, onPick, onCancel);
+                    open(viewer, title, source, filter, mainMenu, details, null, 0, onPick, onCancel);
                 } else {
                     TextInputUi.openSearch(viewer, t.tr("economycraft.picker.item.search.title"),
-                            (p, q) -> open(p, title, source, filter, mainMenu, q, 0, onPick, onCancel));
+                            (p, q) -> open(p, title, source, filter, mainMenu, details, q, 0, onPick, onCancel));
                 }
                 return true;
             }

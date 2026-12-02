@@ -11,6 +11,7 @@ import com.mojang.brigadier.suggestion.SuggestionsBuilder;
 import com.mojang.logging.LogUtils;
 import com.reazip.economycraft.admin.AdminUi;
 import com.reazip.economycraft.util.AsyncFileWriter;
+import com.reazip.economycraft.util.ChatCompat;
 import com.reazip.economycraft.util.EconomyPaths;
 import com.reazip.economycraft.util.EconomySounds;
 import com.reazip.economycraft.util.ExpirationUtil;
@@ -39,12 +40,13 @@ import java.util.concurrent.CompletableFuture;
 import com.reazip.economycraft.auction.AuctionListing;
 import com.reazip.economycraft.auction.AuctionManager;
 import com.reazip.economycraft.auction.AuctionUi;
+import com.reazip.economycraft.autosell.AutosellCommand;
+import com.reazip.economycraft.autosell.AutosellManager;
 import com.reazip.economycraft.shop.ShopUi;
 import com.reazip.economycraft.orders.OrderFulfillment;
 import com.reazip.economycraft.orders.OrderManager;
 import com.reazip.economycraft.orders.OrderRequest;
 import com.reazip.economycraft.orders.OrdersUi;
-import com.reazip.economycraft.util.MoneyMath;
 import net.minecraft.world.item.ItemStack;
 
 import static net.minecraft.commands.Commands.argument;
@@ -72,6 +74,9 @@ public final class EconomyCommands {
         dispatcher.register(withCommandPermission(
                 SellCommand.register().requires(s -> EconomyConfig.get().commands.standalone && EconomyConfig.get().selling.enabled),
                 Nodes.COMMAND_SELL));
+        dispatcher.register(withCommandPermission(
+                AutosellCommand.register().requires(s -> EconomyConfig.get().commands.standalone && AutosellManager.isAvailable()),
+                Nodes.COMMAND_AUTOSELL));
         registerStandalone(dispatcher, buildAuction("ah"), Nodes.COMMAND_AUCTION);
         registerStandalone(dispatcher, buildAuction("auction"), Nodes.COMMAND_AUCTION);
         registerStandalone(dispatcher, buildShop(), Nodes.COMMAND_SHOP);
@@ -152,6 +157,8 @@ public final class EconomyCommands {
         root.then(withCommandPermission(buildPay(), Nodes.COMMAND_PAY));
         root.then(withCommandPermission(
                 SellCommand.register().requires(s -> EconomyConfig.get().selling.enabled), Nodes.COMMAND_SELL));
+        root.then(withCommandPermission(
+                AutosellCommand.register().requires(s -> AutosellManager.isAvailable()), Nodes.COMMAND_AUTOSELL));
         root.then(withCommandPermission(buildAuction("ah"), Nodes.COMMAND_AUCTION));
         root.then(withCommandPermission(buildAuction("auction"), Nodes.COMMAND_AUCTION));
         root.then(withCommandPermission(buildShop(), Nodes.COMMAND_SHOP));
@@ -313,7 +320,7 @@ public final class EconomyCommands {
                     .withStyle(ChatFormatting.YELLOW);
         }
 
-        reply(source, executor, msg, false);
+        popup(source, executor, msg);
 
         return 1;
     }
@@ -386,11 +393,11 @@ public final class EconomyCommands {
             Component msg = t.tr("economycraft.pay.sent", EconomyCraft.formatMoneyChat(amount), displayName)
                     .withStyle(ChatFormatting.GREEN);
 
-            reply(source, executor, msg, false);
+            popup(source, executor, msg);
 
             if (toOnline != null) {
                 EconomySounds.moneyReceived(toOnline);
-                toOnline.sendSystemMessage(
+                ChatCompat.sendPopup(toOnline,
                         Translations.of(toOnline).tr("economycraft.pay.received", from.getName().getString(), EconomyCraft.formatMoneyChat(amount))
                                 .withStyle(ChatFormatting.GREEN)
                 );
@@ -744,12 +751,8 @@ public final class EconomyCommands {
         hand.shrink(count);
         auctions.addListing(listing);
 
-        long tax = MoneyMath.tax(price);
-
-        Component msg = CommandTexts.listedItem(t, price, tax);
-
         EconomySounds.success(player);
-        player.sendSystemMessage(msg);
+        ChatCompat.sendPopup(player, CommandTexts.listedItem(t, price));
 
         return 1;
     }
@@ -884,11 +887,8 @@ public final class EconomyCommands {
             source.sendFailure(t.tr("economycraft.orders.error.cant_afford", EconomyCraft.formatMoneyChat(price)).withStyle(ChatFormatting.RED));
             return 0;
         }
-        long tax = MoneyMath.tax(price);
-
-        Component msg = CommandTexts.createdRequest(t, price, tax);
         EconomySounds.success(player);
-        player.sendSystemMessage(msg);
+        ChatCompat.sendPopup(player, CommandTexts.createdRequest(t));
 
         return 1;
     }
@@ -930,9 +930,8 @@ public final class EconomyCommands {
         boolean alreadyClaimed = manager.hasClaimedDailyToday(player.getUUID());
         if (manager.claimDaily(player.getUUID())) {
             EconomySounds.dailyReward(player);
-            Component msg = t.tr("economycraft.daily.claimed", EconomyCraft.formatMoneyChat(EconomyConfig.get().economy.dailyReward))
-                    .withStyle(ChatFormatting.GREEN);
-            player.sendSystemMessage(msg);
+            ChatCompat.sendPopup(player, t.tr("economycraft.daily.claimed",
+                    EconomyCraft.formatMoneyChat(EconomyConfig.get().economy.dailyReward)).withStyle(ChatFormatting.GREEN));
         } else if (alreadyClaimed) {
             EconomySounds.failure(player);
             source.sendFailure(t.tr("economycraft.command.daily.error.already_claimed").withStyle(ChatFormatting.RED));
@@ -967,6 +966,14 @@ public final class EconomyCommands {
             return source.getPlayerOrException();
         } catch (Exception e) {
             return null;
+        }
+    }
+
+    private static void popup(CommandSourceStack source, @Nullable ServerPlayer executor, Component msg) {
+        if (executor != null) {
+            ChatCompat.sendPopup(executor, msg);
+        } else {
+            source.sendSuccess(() -> msg, false);
         }
     }
 

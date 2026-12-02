@@ -3,6 +3,7 @@ package com.reazip.economycraft;
 import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.logging.LogUtils;
 import com.reazip.economycraft.auction.AuctionExpiration;
+import com.reazip.economycraft.autosell.AutosellManager;
 import com.reazip.economycraft.orders.OrderFulfillment;
 import com.reazip.economycraft.util.AsyncFileWriter;
 import com.reazip.economycraft.api.v1.EconomyCraftApiBootstrap;
@@ -73,6 +74,14 @@ public final class EconomyCraft {
 
     public static void onServerTick(MinecraftServer server) {
         MenuUiSupport.flushPendingCloses();
+        if (server.getTickCount() % AutosellManager.INTERVAL_TICKS == 0) {
+            try {
+                EconomyManager eco = getManager(server);
+                eco.getAutosell().tick(eco);
+            } catch (Exception e) {
+                LOGGER.error("[EconomyCraft] Failed to process autosell", e);
+            }
+        }
         if (server.getTickCount() % EXPIRATION_CHECK_INTERVAL_TICKS != 0) return;
 
         EconomyManager eco = getManager(server);

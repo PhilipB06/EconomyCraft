@@ -29,6 +29,7 @@ public class EconomyConfig {
     public Commands commands = new Commands();
     public Shop shop = new Shop();
     public Selling selling = new Selling();
+    public Autosell autosell = new Autosell();
     @SerializedName("dynamic_prices")
     public DynamicPrices dynamicPrices = new DynamicPrices();
     public Auction auction = new Auction();
@@ -90,6 +91,12 @@ public class EconomyConfig {
         public boolean worthEnabled = true;
     }
 
+    public static class Autosell {
+        public boolean enabled = true;
+        @SerializedName("max_items")
+        public int maxItems = 5;
+    }
+
     public static class DynamicPrices {
         public boolean enabled = false;
         @SerializedName("min_multiplier")
@@ -128,6 +135,8 @@ public class EconomyConfig {
     public static final int WARN_TRANSACTION_LOG_RETENTION_DAYS = 90;
     public static final double MIN_DYNAMIC_PRICE_MULTIPLIER = 0.5;
     public static final int MIN_DYNAMIC_PRICE_UPDATE_MINUTES = 1;
+    public static final int MIN_AUTOSELL_ITEMS = 1;
+    public static final int MAX_AUTOSELL_ITEMS = 45;
     public static final String DEFAULT_CURRENCY_SYMBOL = "$";
     public static final int MAX_CURRENCY_SYMBOL_LENGTH = 16;
     public static final int MAX_CURRENCY_NAME_LENGTH = 32;
@@ -209,6 +218,7 @@ public class EconomyConfig {
             parsed.auction.maxActivePerPlayer = clampNonNegative("auction.max_active_per_player", parsed.auction.maxActivePerPlayer);
             parsed.dynamicPrices.minActiveDays = clampNonNegative("dynamic_prices.min_active_days", parsed.dynamicPrices.minActiveDays);
             parsed.dynamicPrices.updateMinutes = clampDynamicPriceUpdateMinutes(parsed.dynamicPrices.updateMinutes);
+            parsed.autosell.maxItems = clampAutosellItems(parsed.autosell.maxItems);
             INSTANCE = parsed;
             normalizeDynamicPriceBounds();
         } catch (Exception e) {
@@ -224,6 +234,7 @@ public class EconomyConfig {
         if (config.commands == null) config.commands = new Commands();
         if (config.shop == null) config.shop = new Shop();
         if (config.selling == null) config.selling = new Selling();
+        if (config.autosell == null) config.autosell = new Autosell();
         if (config.dynamicPrices == null) config.dynamicPrices = new DynamicPrices();
         if (config.auction == null) config.auction = new Auction();
         if (config.orders == null) config.orders = new Orders();
@@ -357,6 +368,15 @@ public class EconomyConfig {
             return MIN_DYNAMIC_PRICE_UPDATE_MINUTES;
         }
         return minutes;
+    }
+
+    private static int clampAutosellItems(int items) {
+        int clamped = Math.clamp(items, MIN_AUTOSELL_ITEMS, MAX_AUTOSELL_ITEMS);
+        if (clamped != items) {
+            LOGGER.warn("[EconomyCraft] autosell.max_items ({}) is outside the valid {}-{} range; clamping to {}.",
+                    items, MIN_AUTOSELL_ITEMS, MAX_AUTOSELL_ITEMS, clamped);
+        }
+        return clamped;
     }
 
     public static void normalizeDynamicPriceBounds() {

@@ -7,6 +7,7 @@ import com.reazip.economycraft.HubUi;
 import com.reazip.economycraft.SellService;
 import com.reazip.economycraft.api.v1.Translations;
 import com.reazip.economycraft.api.v1.Translator;
+import com.reazip.economycraft.util.ChatCompat;
 import com.reazip.economycraft.util.ClickKind;
 import com.reazip.economycraft.util.CompatMenu;
 import com.reazip.economycraft.util.ConfirmUi;
@@ -160,9 +161,8 @@ public final class OrdersUi {
             return;
         }
 
-        long tax = MoneyMath.tax(price);
         EconomySounds.success(player);
-        player.sendSystemMessage(OrdersTexts.requested(t, amount, Translations.itemName(prototype), price, tax));
+        ChatCompat.sendPopup(player, OrdersTexts.requested(t, amount, Translations.itemName(prototype), price));
         open(player, eco);
     }
 
@@ -212,8 +212,8 @@ public final class OrdersUi {
                 case OK -> {
                     EconomySounds.success(player);
                     String requesterName = MenuUiSupport.resolvePlayerName(player.level().getServer(), result.requester());
-                    player.sendSystemMessage(OrdersTexts.fulfilled(t, result.given(),
-                            Translations.itemName(result.item()), requesterName, result.payout(), result.remaining()));
+                    ChatCompat.sendPopup(player, OrdersTexts.fulfilled(t, result.given(),
+                            Translations.itemName(result.item()), requesterName, result.payout()));
                 }
                 case REQUESTER_CANT_PAY -> fail(player, t.tr("economycraft.orders.error.requester_cant_pay"));
                 case FULFILLER_CANT_RECEIVE -> fail(player, t.tr("economycraft.orders.error.balance_too_high"));
@@ -240,7 +240,7 @@ public final class OrdersUi {
         Translator t = Translations.of(player);
         if (OrderFulfillment.cancel(eco, player.getUUID(), req.id) == OrderFulfillment.CancelStatus.OK) {
             EconomySounds.itemPickedUp(player);
-            player.sendSystemMessage(t.tr("economycraft.orders.message.removed").withStyle(ChatFormatting.GREEN));
+            ChatCompat.sendPopup(player, t.tr("economycraft.orders.message.removed").withStyle(ChatFormatting.GREEN));
         } else {
             fail(player, t.tr("economycraft.orders.error.unavailable"));
         }
