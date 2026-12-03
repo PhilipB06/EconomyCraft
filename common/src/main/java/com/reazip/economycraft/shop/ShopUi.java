@@ -233,12 +233,14 @@ public final class ShopUi {
     }
 
     private static class SubcategoryMenu extends CompatMenu {
+        private static final String OWN_ITEMS = "";
+
         private final EconomyManager eco;
         private final PriceRegistry prices;
         private final ServerPlayer viewer;
         private final Translator t;
         private final String topCategory;
-        private List<String> subcategories = new ArrayList<>();
+        private final List<String> subcategories;
         private final SimpleContainer container;
         private final int rows;
         private final int itemsPerPage;
@@ -246,13 +248,18 @@ public final class ShopUi {
         private int page;
 
         SubcategoryMenu(int id, Inventory inv, EconomyManager eco, String topCategory, ServerPlayer viewer) {
-            super(MenuUiSupport.getMenuType(MenuUiSupport.requiredRows(eco.getPrices().buySubcategories(topCategory).size())), id);
+            this(id, inv, eco, topCategory, viewer, collect(eco.getPrices(), topCategory));
+        }
+
+        private SubcategoryMenu(int id, Inventory inv, EconomyManager eco, String topCategory, ServerPlayer viewer,
+                                List<String> subcategories) {
+            super(MenuUiSupport.getMenuType(MenuUiSupport.requiredRows(subcategories.size())), id);
             this.eco = eco;
             this.viewer = viewer;
             this.t = Translations.of(viewer);
             this.topCategory = topCategory;
             this.prices = eco.getPrices();
-            refresh();
+            this.subcategories = subcategories;
             this.rows = MenuUiSupport.requiredRows(subcategories.size());
             this.itemsPerPage = (rows - 1) * 9;
             this.navRowStart = itemsPerPage;
@@ -261,13 +268,15 @@ public final class ShopUi {
             updatePage();
         }
 
-        private void refresh() {
-            subcategories = new ArrayList<>();
+        private static List<String> collect(PriceRegistry prices, String topCategory) {
+            List<String> out = new ArrayList<>();
             for (String sub : prices.buySubcategories(topCategory)) {
                 if (ShopDisplay.hasItems(prices, topCategory + "." + sub, true)) {
-                    subcategories.add(sub);
+                    out.add(sub);
                 }
             }
+            if (!prices.buyableByCategory(topCategory).isEmpty()) out.add(OWN_ITEMS);
+            return out;
         }
 
         private void setupSlots(Inventory inv) {
@@ -289,13 +298,24 @@ public final class ShopUi {
                 if (idx >= subcategories.size()) break;
 
                 String sub = subcategories.get(idx);
-                String full = topCategory + "." + sub;
-                ItemStack icon = ShopDisplay.createCategoryIcon(sub, full, prices, viewer, true);
+                ItemStack icon;
+                Component name;
+                ChatFormatting color;
+                if (OWN_ITEMS.equals(sub)) {
+                    icon = ShopDisplay.createDisplayStack(prices.buyableByCategory(topCategory).get(0), viewer);
+                    name = t.tr("economycraft.shop.category.other_items");
+                    color = ShopDisplay.getCategoryColor(prices, topCategory, topCategory);
+                } else {
+                    String full = topCategory + "." + sub;
+                    icon = ShopDisplay.createCategoryIcon(sub, full, prices, viewer, true);
+                    name = Component.literal(ShopDisplay.getCategoryName(prices, full, sub));
+                    color = ShopDisplay.getCategoryColor(prices, full, full);
+                }
                 if (icon.isEmpty()) continue;
 
-                icon.set(DataComponents.CUSTOM_NAME, Component.literal(ShopDisplay.getCategoryName(prices, full, sub))
-                        .withStyle(s -> s.withItalic(false)
-                                .withColor(ShopDisplay.getCategoryColor(prices, full, full)).withBold(true)));
+                icon.setCount(1);
+                icon.set(DataComponents.CUSTOM_NAME, name.copy()
+                        .withStyle(s -> s.withItalic(false).withColor(color).withBold(true)));
                 icon.set(DataComponents.LORE, new ItemLore(List.of(MenuUiSupport.hint(t.tr("economycraft.shop.category.click_to_view")))));
                 container.setItem(i, icon);
             }
@@ -319,7 +339,11 @@ public final class ShopUi {
                 if (index < subcategories.size()) {
                     EconomySounds.click(viewer);
                     String sub = subcategories.get(index);
-                    openItems(viewer, eco, topCategory + "." + sub, sub);
+                    if (OWN_ITEMS.equals(sub)) {
+                        openItems(viewer, eco, topCategory);
+                    } else {
+                        openItems(viewer, eco, topCategory + "." + sub, sub);
+                    }
                     return true;
                 }
             }
@@ -549,6 +573,8 @@ public final class ShopUi {
                 EconomySounds.click(viewer);
                 if (category != null && category.contains(".")) {
                     openSubcategories(viewer, eco, category.substring(0, category.indexOf('.')));
+                } else if (category != null && !prices.buySubcategories(category).isEmpty()) {
+                    openSubcategories(viewer, eco, category);
                 } else {
                     openRoot(viewer, eco);
                 }

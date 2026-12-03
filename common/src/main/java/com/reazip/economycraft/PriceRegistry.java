@@ -46,6 +46,7 @@ public final class PriceRegistry {
     private static final Logger LOGGER = LogUtils.getLogger();
     private static final String DEFAULT_RESOURCE_PATH = "/assets/economycraft/prices.json";
     private static final String CATEGORY_OVERRIDES_KEY = "_categories";
+    public static final String MISC = "misc";
     private static final Gson GSON = new GsonBuilder()
             .setPrettyPrinting()
             .create();
@@ -66,6 +67,7 @@ public final class PriceRegistry {
             mergeNewDefaultsFromBundledDefault();
         }
         addMissingModdedItems();
+        ensureMiscCategorySettings();
 
         reload();
     }
@@ -73,6 +75,7 @@ public final class PriceRegistry {
     public void reload() {
         this.prices.clear();
         this.categorySettings.clear();
+        this.categorySettings.put(MISC, new CategorySettings(null, null, null, false, true));
         this.removedEntries.clear();
 
         if (Files.notExists(file)) {
@@ -496,6 +499,18 @@ public final class PriceRegistry {
         return subcategories(topCategory, ANY);
     }
 
+    public List<String> topCategoriesInShopOrder() {
+        LinkedHashSet<String> out = new LinkedHashSet<>(buyTopCategories());
+        out.addAll(allTopCategories());
+        return new ArrayList<>(out);
+    }
+
+    public List<String> subcategoriesInShopOrder(String topCategory) {
+        LinkedHashSet<String> out = new LinkedHashSet<>(buySubcategories(topCategory));
+        out.addAll(allSubcategories(topCategory));
+        return new ArrayList<>(out);
+    }
+
     public List<PriceEntry> searchAll(String query) {
         return searchAll(ItemSearch.of(query), null);
     }
@@ -625,7 +640,7 @@ public final class PriceRegistry {
         if (key == null || key.isBlank()) return false;
         return mutate(root -> {
             JsonObject obj = new JsonObject();
-            obj.addProperty("category", category == null || category.isBlank() ? "misc" : category.trim());
+            obj.addProperty("category", category == null || category.isBlank() ? MISC : category.trim());
             obj.addProperty("stack", Math.max(1, stack));
             obj.addProperty("unit_buy", Math.max(0, unitBuy));
             obj.addProperty("unit_sell", Math.max(0, unitSell));
@@ -651,23 +666,30 @@ public final class PriceRegistry {
         return ok ? count : -1;
     }
 
-    public synchronized boolean restore(String key) {
+    public synchronized boolean restore(String key, @Nullable String category) {
         if (key == null || key.isBlank()) return false;
         return mutate(root -> {
             JsonElement element = root.get(key);
             if (element == null || !element.isJsonObject()) return;
             JsonObject obj = element.getAsJsonObject();
             obj.remove("removed");
-            if (obj.size() > 0) return;
-
-            JsonObject defaults = readBundledDefaultJson();
-            JsonElement fallback = defaults == null ? null : defaults.get(key);
-            if (fallback != null && fallback.isJsonObject()) {
-                root.add(key, fallback.deepCopy());
-            } else {
-                root.remove(key);
+            if (obj.size() == 0) {
+                obj = bundledDefaultCopy(key);
+                if (obj == null) {
+                    root.remove(key);
+                    return;
+                }
+                root.add(key, obj);
             }
+            if (category != null && !category.isBlank()) obj.addProperty("category", category.trim());
         });
+    }
+
+    @Nullable
+    private JsonObject bundledDefaultCopy(String key) {
+        JsonObject defaults = readBundledDefaultJson();
+        JsonElement fallback = defaults == null ? null : defaults.get(key);
+        return fallback != null && fallback.isJsonObject() ? fallback.getAsJsonObject().deepCopy() : null;
     }
 
     public synchronized boolean resetToDefaults() {
@@ -675,6 +697,7 @@ public final class PriceRegistry {
         if (Files.exists(file) && backup("prices.json.before-reset-") == null) return false;
         if (!createFromBundledDefault()) return false;
         addMissingModdedItems();
+        ensureMiscCategorySettings();
         reload();
         return true;
     }
@@ -705,18 +728,25 @@ public final class PriceRegistry {
 
     public synchronized boolean deleteCategory(String category) {
         String normalized = normalizeCategory(category);
-        if (normalized.isBlank() || "misc".equals(normalized)) return false;
+        if (normalized.isBlank() || MISC.equals(normalized)) return false;
 
         return mutate(root -> applyCategoryDeletion(root, normalized));
     }
 
-    static void applyCategoryDeletion(JsonObject root, String normalized) {
-        for (Map.Entry<String, JsonElement> entry : root.entrySet()) {
-            if (CATEGORY_OVERRIDES_KEY.equals(entry.getKey()) || !entry.getValue().isJsonObject()) continue;
-            JsonObject item = entry.getValue().getAsJsonObject();
+    private void applyCategoryDeletion(JsonObject root, String normalized) {
+        for (String key : new ArrayList<>(root.keySet())) {
+            JsonElement element = root.get(key);
+            if (CATEGORY_OVERRIDES_KEY.equals(key) || !element.isJsonObject()) continue;
+            JsonObject item = element.getAsJsonObject();
+            if (isRemoved(item) && item.size() == 1) {
+                JsonObject defaults = bundledDefaultCopy(key);
+                if (defaults == null || !isCategoryOrChild(getString(defaults), normalized)) continue;
+                root.add(key, defaults);
+                item = defaults;
+            }
             if (!isCategoryOrChild(getString(item), normalized)) continue;
-            item.addProperty("category", "misc");
-            item.addProperty("unit_buy", 0);
+            item.addProperty("category", MISC);
+            item.addProperty("removed", true);
         }
 
         JsonElement overridesElement = root.get(CATEGORY_OVERRIDES_KEY);
@@ -787,6 +817,41 @@ public final class PriceRegistry {
             boolean enabled = getBoolean(value, "enabled", true);
             boolean dynamicPriceEnabled = getBoolean(value, "dynamic_price_enabled", true);
             categorySettings.put(key, new CategorySettings(name, color, icon, enabled, dynamicPriceEnabled));
+        }
+    }
+
+    private void ensureMiscCategorySettings() {
+        JsonObject root = readUserJson();
+        if (root == null) return;
+        JsonElement existing = root.get(CATEGORY_OVERRIDES_KEY);
+        if (existing != null && existing.isJsonObject()) {
+            for (String key : existing.getAsJsonObject().keySet()) {
+                if (MISC.equals(normalizeCategory(key))) return;
+            }
+        }
+
+        boolean sellsMiscItems = false;
+        for (Map.Entry<String, JsonElement> entry : root.entrySet()) {
+            if (CATEGORY_OVERRIDES_KEY.equals(entry.getKey()) || !entry.getValue().isJsonObject()) continue;
+            JsonObject item = entry.getValue().getAsJsonObject();
+            if (!isRemoved(item) && MISC.equals(normalizeCategory(getString(item))) && getLong(item, "unit_buy") > 0) {
+                sellsMiscItems = true;
+                break;
+            }
+        }
+
+        JsonObject settings = new JsonObject();
+        settings.addProperty("enabled", sellsMiscItems);
+        settings.addProperty("dynamic_price_enabled", true);
+        getOrCreateCategoryOverrides(root).add(MISC, settings);
+        moveCategoryOverridesToBottom(root);
+        try {
+            Files.writeString(file, GSON.toJson(root), StandardCharsets.UTF_8);
+            if (sellsMiscItems) {
+                LOGGER.info("[EconomyCraft] Kept the misc shop category visible because it has items for sale.");
+            }
+        } catch (IOException ex) {
+            LOGGER.error("[EconomyCraft] Failed to write misc category settings to prices.json at {}", file, ex);
         }
     }
 
@@ -1185,7 +1250,7 @@ public final class PriceRegistry {
         if (obj.has("category") && obj.get("category").isJsonPrimitive() && obj.get("category").getAsJsonPrimitive().isString()) {
             return obj.get("category").getAsString();
         }
-        return "misc";
+        return MISC;
     }
 
     private static int getInt(JsonObject obj) {

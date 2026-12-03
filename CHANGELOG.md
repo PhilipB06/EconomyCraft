@@ -7,7 +7,10 @@
 ### Improvements
 - Success messages now show above the hotbar instead of in chat.
 - `dynamic_prices.min_multiplier` and `max_multiplier` no longer stop at `100`.
+- Shop editor: easier to navigate, and deleting a category moves its items to "Removed items" with their prices.
+- Shop editor: new items can't be sold until priced, and `misc` is now off by default.
 
 ### Fixes
 - Fixed some menu inconsistencies.
 - Removing a player now deletes all their data, not just their balance.
+- Items in a main category with subcategories now show in the shop under "Other".

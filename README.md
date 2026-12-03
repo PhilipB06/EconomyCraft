@@ -33,8 +33,8 @@ Amounts can be typed as shorthand in commands and menus: `500`, `1.5k`, `20M`, `
 
 Browse the categories and click an item to edit it.
 
-- **Category editor**: right-click a category to rename it, change its color, icon or visibility, or exclude it from dynamic pricing. Deleting a category moves its items to `misc` and sets their buy prices to `0`.
-- **Add item**: pick any item in the game or from your inventory. Custom names, enchantments and container contents are kept.
+- **Category editor**: right-click a category to rename it, change its color, icon or visibility, or exclude it from dynamic pricing. Deleting a category moves its items to **Removed items**.
+- **Add item**: pick any item in the game or from your inventory. New items can't be sold until you set a sell price. Custom names, enchantments and container contents are kept.
 - **Buy Price / Sell Price**: the price of one item. `0` turns buying or selling off.
 - **Dynamic Pricing**: exclude this item from dynamic pricing.
 - **Bulk Amount**: how many items a shift-click buys or sells.

@@ -114,7 +114,20 @@ class EnglishParityTest {
             "economycraft.sell.message.sold.one",
             "economycraft.sell.message.sold.other",
             "economycraft.sell.message.shulker_kept.one",
-            "economycraft.sell.message.shulker_kept.other");
+            "economycraft.sell.message.shulker_kept.other",
+            "economycraft.shop.category.other_items",
+            "economycraft.admin.shop.subcategories",
+            "economycraft.admin.shop.category.show_subcategories",
+            "economycraft.admin.shop.category.nothing_for_sale",
+            "economycraft.admin.shop.add.desc",
+            "economycraft.admin.shop.add.already_in_category",
+            "economycraft.admin.shop.add.already_in_shop",
+            "economycraft.admin.shop.add.restored",
+            "economycraft.admin.shop.add.added",
+            "economycraft.admin.shop.removed.restored",
+            "economycraft.admin.shop.category.delete.desc",
+            "economycraft.admin.shop.category.delete.warning2",
+            "economycraft.admin.shop.category.delete.warning3");
     private static final Set<String> EXERCISED = new TreeSet<>();
     private static Translator en;
 
@@ -618,7 +631,7 @@ class EnglishParityTest {
             for (int count : COUNTS) {
                 same("category deleted " + count,
                         Component.literal("Deleted " + name + " and moved " + count
-                                + " item" + (count == 1 ? "" : "s") + " to misc.").withStyle(ChatFormatting.GREEN),
+                                + " item" + (count == 1 ? "" : "s") + " to \"Removed items\".").withStyle(ChatFormatting.GREEN),
                         AdminShopTexts.categoryDeleted(en, name, count).withStyle(ChatFormatting.GREEN));
             }
         }

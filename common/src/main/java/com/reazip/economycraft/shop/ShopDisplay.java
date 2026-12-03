@@ -394,6 +394,7 @@ public final class ShopDisplay {
         map.put(normalizeCategoryKey("Ice"), IdentifierCompat.withDefaultNamespace("ice"));
         map.put(normalizeCategoryKey("Dyed"), IdentifierCompat.withDefaultNamespace("blue_dye"));
         map.put(normalizeCategoryKey("Discs"), IdentifierCompat.withDefaultNamespace("music_disc_strad"));
+        map.put(normalizeCategoryKey(PriceRegistry.MISC), IdentifierCompat.withDefaultNamespace("barrel"));
         return map;
     }
 
