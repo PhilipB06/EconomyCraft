@@ -1,5 +1,5 @@
 ### Features
-- Every menu and message is now shown in each player's own language (15 languages).
+- Every menu and message is now shown in each player's own language (18 languages).
 - Added `language.default_language` and `language.force_language` settings.
 - API: added `Translations` and `Translator` for addon texts.
 - Added autosell: chosen items are sold as soon as you pick them up (`/autosell` or the Sell menu).

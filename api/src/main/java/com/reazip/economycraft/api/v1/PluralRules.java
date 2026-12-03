@@ -1,7 +1,9 @@
 package com.reazip.economycraft.api.v1;
 
 final class PluralRules {
+    static final String ZERO = "zero";
     static final String ONE = "one";
+    static final String TWO = "two";
     static final String FEW = "few";
     static final String MANY = "many";
     static final String OTHER = "other";
@@ -19,8 +21,19 @@ final class PluralRules {
             case "ru", "uk", "be", "rpr" -> eastSlavic(n);
             case "pl", "szl" -> polish(n);
             case "cs", "sk" -> n == 1 ? ONE : (n >= 2 && n <= 4 ? FEW : OTHER);
+            case "ar" -> arabic(n);
             default -> n == 1 ? ONE : OTHER;
         };
+    }
+
+    private static String arabic(long n) {
+        if (n == 0) return ZERO;
+        if (n == 1) return ONE;
+        if (n == 2) return TWO;
+        long mod100 = n % 100;
+        if (mod100 >= 3 && mod100 <= 10) return FEW;
+        if (mod100 >= 11) return MANY;
+        return OTHER;
     }
 
     private static String eastSlavic(long n) {

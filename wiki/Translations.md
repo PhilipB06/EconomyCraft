@@ -53,6 +53,6 @@ player.sendSystemMessage(t.tr("examplemod.bounty.placed", target.getName(), amou
 t.plural("examplemod.bounty.count", count, count);
 ```
 
-This picks `.one`, `.few`, `.many` or `.other` for the player's language. Pass the count as an argument too if the text shows it.
+This picks `.one`, `.few`, `.many` or `.other` for the player's language, plus `.zero` and `.two` for Arabic. Pass the count as an argument too if the text shows it.
 
 Server owners can change any of your texts in `config/economycraft/lang/<language>.json`.

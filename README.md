@@ -193,13 +193,14 @@ The Shop editor can also add:
 
 Every menu and message is shown in each player's own Minecraft language.
 
-| Language            | Code    | Language  | Code    | Language   | Code    |
-|---------------------|---------|-----------|---------|------------|---------|
-| English             | `en_us` | Japanese  | `ja_jp` | Spanish    | `es_es` |
-| German              | `de_de` | Korean    | `ko_kr` | French     | `fr_fr` |
-| Polish              | `pl_pl` | Russian   | `ru_ru` | Portuguese | `pt_br` |
-| Simplified Chinese  | `zh_cn` | Ukrainian | `uk_ua` | Italian    | `it_it` |
-| Traditional Chinese | `zh_tw` | Turkish   | `tr_tr` | Dutch      | `nl_nl` |
+| Language            | Code    | Language   | Code    | Language   | Code    |
+|---------------------|---------|------------|---------|------------|---------|
+| English             | `en_us` | Japanese   | `ja_jp` | Spanish    | `es_es` |
+| German              | `de_de` | Korean     | `ko_kr` | French     | `fr_fr` |
+| Polish              | `pl_pl` | Russian    | `ru_ru` | Portuguese | `pt_br` |
+| Simplified Chinese  | `zh_cn` | Ukrainian  | `uk_ua` | Italian    | `it_it` |
+| Traditional Chinese | `zh_tw` | Turkish    | `tr_tr` | Dutch      | `nl_nl` |
+| Arabic              | `ar_sa` | Vietnamese | `vi_vn` | Indonesian | `id_id` |
 
 To change a text, put a `<language>.json` with the keys you want into the `lang/` folder next to `config.json`.
 

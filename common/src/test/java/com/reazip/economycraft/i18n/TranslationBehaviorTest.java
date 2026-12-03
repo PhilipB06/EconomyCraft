@@ -49,9 +49,12 @@ class TranslationBehaviorTest {
         assertEquals("de_de", TranslationTestAccess.playerLanguage("bar"));
         assertEquals("pl_pl", TranslationTestAccess.playerLanguage("szl"));
         assertEquals("zh_cn", TranslationTestAccess.playerLanguage("zh-CN"));
+        assertEquals("ar_sa", TranslationTestAccess.playerLanguage("ar_sa"));
+        assertEquals("vi_vn", TranslationTestAccess.playerLanguage("vi_vn"));
+        assertEquals("id_id", TranslationTestAccess.playerLanguage("id_id"));
         assertEquals("en_us", TranslationTestAccess.playerLanguage("en_gb"));
         assertEquals("en_us", TranslationTestAccess.playerLanguage("en_pt"));
-        assertEquals("en_us", TranslationTestAccess.playerLanguage("vi_vn"));
+        assertEquals("en_us", TranslationTestAccess.playerLanguage("hu_hu"));
         assertEquals("en_us", TranslationTestAccess.playerLanguage(""));
         assertEquals("en_us", TranslationTestAccess.playerLanguage(null));
         assertEquals("en_us", TranslationTestAccess.playerLanguage("not a language"));
@@ -105,6 +108,42 @@ class TranslationBehaviorTest {
         assertEquals("one", TranslationTestAccess.pluralCategory("tr_tr", 1));
         assertEquals("one", TranslationTestAccess.pluralCategory("it_it", 1));
         assertEquals("one", TranslationTestAccess.pluralCategory("nl_nl", 1));
+        assertEquals("other", TranslationTestAccess.pluralCategory("vi_vn", 1));
+        assertEquals("other", TranslationTestAccess.pluralCategory("id_id", 1));
+    }
+
+    @Test
+    void vietnameseAndIndonesianUseOneForm() {
+        Translator vi = Translations.ofLanguage("vi_vn");
+        assertEquals("Đã bán 1 vật phẩm với giá $5", vi.pluralString(SOLD, 1, 1, "$5"));
+        assertEquals("Đã bán 64 vật phẩm với giá $5", vi.pluralString(SOLD, 64, 64, "$5"));
+
+        Translator id = Translations.ofLanguage("id_id");
+        assertEquals("Menjual 1 benda seharga $5", id.pluralString(SOLD, 1, 1, "$5"));
+        assertEquals("Menjual 64 benda seharga $5", id.pluralString(SOLD, 64, 64, "$5"));
+    }
+
+    @Test
+    void arabicPluralForms() {
+        assertEquals("zero", TranslationTestAccess.pluralCategory("ar_sa", 0));
+        assertEquals("one", TranslationTestAccess.pluralCategory("ar_sa", 1));
+        assertEquals("two", TranslationTestAccess.pluralCategory("ar_sa", 2));
+        for (int few : new int[]{3, 7, 10, 103, 110, 1005}) {
+            assertEquals("few", TranslationTestAccess.pluralCategory("ar_sa", few), String.valueOf(few));
+        }
+        for (int many : new int[]{11, 26, 99, 111, 199, 1011}) {
+            assertEquals("many", TranslationTestAccess.pluralCategory("ar_sa", many), String.valueOf(many));
+        }
+        for (int other : new int[]{100, 101, 102, 200, 1000, 1002}) {
+            assertEquals("other", TranslationTestAccess.pluralCategory("ar_sa", other), String.valueOf(other));
+        }
+
+        Translator ar = Translations.ofLanguage("ar_sa");
+        assertEquals("تم بيع عنصر واحد مقابل $5", ar.pluralString(SOLD, 1, 1, "$5"));
+        assertEquals("تم بيع عنصرين مقابل $5", ar.pluralString(SOLD, 2, 2, "$5"));
+        assertEquals("تم بيع 5 عناصر مقابل $5", ar.pluralString(SOLD, 5, 5, "$5"));
+        assertEquals("تم بيع 64 عنصرا مقابل $5", ar.pluralString(SOLD, 64, 64, "$5"));
+        assertEquals("تم بيع 100 عنصر مقابل $5", ar.pluralString(SOLD, 100, 100, "$5"));
     }
 
     @Test
@@ -145,8 +184,8 @@ class TranslationBehaviorTest {
                   "economycraft.sell.message.cannot_be_sold": "%1$s %2$s zu viele Argumente"
                 }
                 """, StandardCharsets.UTF_8);
-        Files.writeString(dir.resolve("vi_vn.json"), """
-                { "economycraft.sell.menu.title": "Bán" }
+        Files.writeString(dir.resolve("hu_hu.json"), """
+                { "economycraft.sell.menu.title": "Eladás" }
                 """, StandardCharsets.UTF_8);
 
         TranslationTestAccess.configure(dir, "de_de", false);
@@ -157,10 +196,10 @@ class TranslationBehaviorTest {
         assertEquals("X kann nicht verkauft werden.",
                 Translations.ofLanguage("de_de").string("economycraft.sell.message.cannot_be_sold", "X"));
 
-        assertEquals("vi_vn", TranslationTestAccess.playerLanguage("vi_vn"));
-        Translator vi = Translations.ofLanguage("vi_vn");
-        assertEquals("Bán", vi.string("economycraft.sell.menu.title"));
-        assertEquals("So funktioniert es", vi.string("economycraft.sell.help.name"));
+        assertEquals("hu_hu", TranslationTestAccess.playerLanguage("hu_hu"));
+        Translator hu = Translations.ofLanguage("hu_hu");
+        assertEquals("Eladás", hu.string("economycraft.sell.menu.title"));
+        assertEquals("So funktioniert es", hu.string("economycraft.sell.help.name"));
         assertEquals("de_de", TranslationTestAccess.playerLanguage("th_th"));
         assertEquals("ja_jp", TranslationTestAccess.playerLanguage("ja_jp"));
         assertEquals("zh_tw", TranslationTestAccess.playerLanguage("zh_hk"));
@@ -170,7 +209,7 @@ class TranslationBehaviorTest {
         assertEquals("pl_pl", Translations.defaultLanguage());
         assertEquals("pl_pl", Translations.forcedLanguage());
         assertEquals("pl_pl", TranslationTestAccess.playerLanguage("de_de"));
-        assertEquals("pl_pl", TranslationTestAccess.playerLanguage("vi_vn"));
+        assertEquals("pl_pl", TranslationTestAccess.playerLanguage("hu_hu"));
 
         TranslationTestAccess.configure(dir, "xx_xx", true);
         assertEquals("en_us", Translations.defaultLanguage());
