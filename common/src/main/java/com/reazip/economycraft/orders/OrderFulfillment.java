@@ -30,7 +30,7 @@ public final class OrderFulfillment {
 
     public enum Status {
         OK, ORDER_GONE, OWN_ORDER, INVALID_AMOUNT, NOT_ENOUGH_ITEMS, REQUESTER_CANT_PAY,
-        FULFILLER_CANT_RECEIVE, FULL_AMOUNT_REQUIRED
+        FULFILLER_CANT_RECEIVE, MIN_AMOUNT_REQUIRED
     }
 
     public record Result(Status status, int given, long payout, int remaining, ItemStack item, UUID requester) {
@@ -108,8 +108,8 @@ public final class OrderFulfillment {
             case INVALID_AMOUNT -> {
                 return new Result(Status.INVALID_AMOUNT, 0, 0, claim.order().amount, itemProto, requester);
             }
-            case FULL_AMOUNT_REQUIRED -> {
-                return new Result(Status.FULL_AMOUNT_REQUIRED, 0, 0, claim.order().amount, itemProto, requester);
+            case MIN_AMOUNT_REQUIRED -> {
+                return new Result(Status.MIN_AMOUNT_REQUIRED, 0, 0, claim.order().amount, itemProto, requester);
             }
             case NOT_ENOUGH_ITEMS -> {
                 return new Result(Status.NOT_ENOUGH_ITEMS, 0, 0, claim.order().amount, itemProto, requester);

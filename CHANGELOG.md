@@ -9,8 +9,10 @@
 - `dynamic_prices.min_multiplier` and `max_multiplier` no longer stop at `100`.
 - Shop editor: easier to navigate, and deleting a category moves its items to "Removed items" with their prices.
 - Shop editor: new items can't be sold until priced, and `misc` is now off by default.
+- Orders can ask for up to 2,147,483,647 of any item and can be filled in parts.
 
 ### Fixes
 - Fixed some menu inconsistencies.
 - Removing a player now deletes all their data, not just their balance.
 - Items in a main category with subcategories now show in the shop under "Other".
+- The last items of an order are no longer left unpaid.

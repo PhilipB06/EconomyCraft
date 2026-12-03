@@ -13,7 +13,7 @@ A server-side economy for Fabric and NeoForge.
 | **Shop**          | Buy and sell at fixed prices with unlimited stock. Left-click buys, right-click sells, shift-click uses the bulk amount. |
 | **Auction House** | Buy items other players have listed, or list your own.                                                                   |
 | **Sell Items**    | Drop items in, check the total, confirm. Unpriced items can't be sold. Damaged items sell for less, enchanted for more.  |
-| **Orders**        | Request an item, amount and price. Other players fill the order and get paid.                                            |
+| **Orders**        | Request an item, amount and price. Other players fill the order, also in parts, and get paid.                            |
 | **Daily Reward**  | Claims the daily payout, once per day.                                                                                   |
 | **Pay a Player**  | Send money to another player.                                                                                            |
 | **Leaderboards**  | Top Balances, Earners, Spenders, Sellers, Buyers and Traders.                                                            |

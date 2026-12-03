@@ -31,7 +31,6 @@ import net.minecraft.commands.arguments.item.ItemInput;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.world.entity.player.Inventory;
 import org.slf4j.Logger;
 
 import java.util.*;
@@ -874,10 +873,10 @@ public final class EconomyCommands {
             source.sendFailure(t.tr("economycraft.orders.error.limit_reached", orders.getEffectiveLimit(player.getUUID())).withStyle(ChatFormatting.RED));
             return 0;
         }
-        int maxAmount = Inventory.INVENTORY_SIZE * item.getMaxStackSize();
-        if (amount > maxAmount) {
+        long minPrice = OrderManager.minPrice(item.getMaxStackSize(), amount);
+        if (price < minPrice) {
             EconomySounds.failure(player);
-            source.sendFailure(t.tr("economycraft.command.orders.error.amount_exceeds", Inventory.INVENTORY_SIZE, maxAmount).withStyle(ChatFormatting.RED));
+            source.sendFailure(t.tr("economycraft.command.orders.error.price_too_low", EconomyCraft.formatMoneyChat(minPrice)).withStyle(ChatFormatting.RED));
             return 0;
         }
 

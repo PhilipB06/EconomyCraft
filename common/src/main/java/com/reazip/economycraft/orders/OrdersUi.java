@@ -104,8 +104,7 @@ public final class OrdersUi {
 
     private static void chooseAmount(ServerPlayer player, EconomyManager eco, ItemStack prototype) {
         Translator t = Translations.of(player);
-        int max = Inventory.INVENTORY_SIZE * prototype.getMaxStackSize();
-        NumberInputUi.openCount(player, t.tr("economycraft.common.how_many"), prototype, t.tr("economycraft.common.amount"), prototype.getMaxStackSize(), 1, max,
+        NumberInputUi.openCount(player, t.tr("economycraft.common.how_many"), prototype, t.tr("economycraft.common.amount"), prototype.getMaxStackSize(), 1, OrderManager.MAX_AMOUNT,
                 (p, amount) -> choosePrice(p, eco, prototype, amount.intValue()),
                 p -> startRequest(p, eco));
     }
@@ -114,7 +113,8 @@ public final class OrdersUi {
         Translator t = Translations.of(player);
         NumberInputUi.openMoney(player, t.tr("economycraft.orders.request.price_title"),
                 prototype.copyWithCount(Math.min(amount, prototype.getMaxStackSize())),
-                t.tr("economycraft.orders.request.total_reward"), 100L * amount, 1, EconomyManager.maxBalance(),
+                t.tr("economycraft.orders.request.total_reward"), 100L * amount,
+                Math.min(OrderManager.minPrice(prototype.getMaxStackSize(), amount), EconomyManager.maxBalance()), EconomyManager.maxBalance(),
                 t.tr("economycraft.orders.request.confirm"), price -> requestLore(player, eco, amount, price),
                 (p, price) -> createRequest(p, eco, prototype, amount, price),
                 p -> chooseAmount(p, eco, prototype));
@@ -218,7 +218,7 @@ public final class OrdersUi {
                 case REQUESTER_CANT_PAY -> fail(player, t.tr("economycraft.orders.error.requester_cant_pay"));
                 case FULFILLER_CANT_RECEIVE -> fail(player, t.tr("economycraft.orders.error.balance_too_high"));
                 case OWN_ORDER -> fail(player, t.tr("economycraft.orders.error.own_request"));
-                case FULL_AMOUNT_REQUIRED -> fail(player, t.tr("economycraft.orders.error.all_at_once"));
+                case MIN_AMOUNT_REQUIRED -> fail(player, t.tr("economycraft.orders.error.min_fill", OrderManager.minFill(current)));
                 default -> fail(player, t.tr("economycraft.orders.error.unavailable"));
             }
         }
@@ -432,9 +432,9 @@ public final class OrdersUi {
                     } else if (held <= 0) {
                         EconomySounds.failure(viewer);
                         viewer.sendSystemMessage(t.tr("economycraft.orders.error.no_items", Translations.itemName(req.item)).withStyle(ChatFormatting.RED));
-                    } else if (OrderManager.requiresCompleteFulfillment(req) && held < req.amount) {
+                    } else if (held < OrderManager.minFill(req)) {
                         EconomySounds.failure(viewer);
-                        viewer.sendSystemMessage(t.tr("economycraft.orders.error.all_at_once")
+                        viewer.sendSystemMessage(t.tr("economycraft.orders.error.min_fill", OrderManager.minFill(req))
                                 .withStyle(ChatFormatting.RED));
                     } else {
                         EconomySounds.click(viewer);

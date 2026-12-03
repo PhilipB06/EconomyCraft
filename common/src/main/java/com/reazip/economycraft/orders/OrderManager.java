@@ -8,18 +8,20 @@ import com.reazip.economycraft.EconomyConfig;
 import com.reazip.economycraft.util.AsyncFileWriter;
 import com.reazip.economycraft.util.EconomyPaths;
 import com.reazip.economycraft.util.ExpirationUtil;
-import com.reazip.economycraft.util.MoneyMath;
 import com.reazip.economycraft.util.PlayerLimitOverrides;
 import com.reazip.economycraft.util.SequentialIdAllocator;
 import net.minecraft.server.MinecraftServer;
+import net.minecraft.world.entity.player.Inventory;
 import org.slf4j.Logger;
 
+import java.math.BigInteger;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
 
 public class OrderManager {
+    public static final int MAX_AMOUNT = Integer.MAX_VALUE;
     private static final Logger LOGGER = LogUtils.getLogger();
     private static final Gson GSON = new Gson();
     private final MinecraftServer server;
@@ -86,7 +88,7 @@ public class OrderManager {
         save();
     }
 
-    public enum ClaimStatus { OK, ORDER_GONE, INVALID_AMOUNT, FULL_AMOUNT_REQUIRED, NOT_ENOUGH_ITEMS }
+    public enum ClaimStatus { OK, ORDER_GONE, INVALID_AMOUNT, MIN_AMOUNT_REQUIRED, NOT_ENOUGH_ITEMS }
 
     public record ClaimResult(ClaimStatus status, OrderRequest order, int given, long payment, long escrowUsed, boolean exhausted) {
         public boolean success() {
@@ -107,8 +109,8 @@ public class OrderManager {
         if (give <= 0) {
             return new ClaimResult(ClaimStatus.INVALID_AMOUNT, order, 0, 0, 0, false);
         }
-        if (requiresCompleteFulfillment(order) && give < order.amount) {
-            return new ClaimResult(ClaimStatus.FULL_AMOUNT_REQUIRED, order, 0, 0, 0, false);
+        if (give < minFill(order)) {
+            return new ClaimResult(ClaimStatus.MIN_AMOUNT_REQUIRED, order, 0, 0, 0, false);
         }
         if (!clampToHeld && held < give) {
             return new ClaimResult(ClaimStatus.NOT_ENOUGH_ITEMS, order, 0, 0, 0, false);
@@ -142,15 +144,25 @@ public class OrderManager {
     static long partialPayment(OrderRequest order, int give) {
         if (order == null || order.amount <= 0 || give <= 0) return 0;
         if (give >= order.amount) return order.price;
-        return Math.min(MoneyMath.scale(order.price, give, order.amount), order.price);
+        if (order.price <= 0) return 0;
+        return BigInteger.valueOf(order.price).multiply(BigInteger.valueOf(give))
+                .divide(BigInteger.valueOf(order.amount)).longValue();
+    }
+
+    public static int minFill(OrderRequest order) {
+        if (order.amount <= 1) return 1;
+        if (order.price <= 0) return order.amount;
+        long paying = order.amount / order.price + (order.amount % order.price == 0 ? 0 : 1);
+        return (int) Math.min(order.amount, paying);
+    }
+
+    public static long minPrice(int maxStackSize, int amount) {
+        int perFill = Inventory.INVENTORY_SIZE * Math.max(1, maxStackSize);
+        return Math.max(1, amount / perFill + (amount % perFill == 0 ? 0 : 1));
     }
 
     public static long rewardPerItem(long reward, int amount) {
         return amount <= 0 ? 0 : Math.round((double) reward / amount);
-    }
-
-    public static boolean requiresCompleteFulfillment(OrderRequest order) {
-        return order != null && order.amount > 1 && rewardPerItem(order.price, order.amount) == 0;
     }
 
     public int countActive(UUID player) {

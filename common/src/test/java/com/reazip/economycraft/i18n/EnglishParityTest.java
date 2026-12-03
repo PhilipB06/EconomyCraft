@@ -127,7 +127,9 @@ class EnglishParityTest {
             "economycraft.admin.shop.removed.restored",
             "economycraft.admin.shop.category.delete.desc",
             "economycraft.admin.shop.category.delete.warning2",
-            "economycraft.admin.shop.category.delete.warning3");
+            "economycraft.admin.shop.category.delete.warning3",
+            "economycraft.orders.error.min_fill",
+            "economycraft.command.orders.error.price_too_low");
     private static final Set<String> EXERCISED = new TreeSet<>();
     private static Translator en;
 
