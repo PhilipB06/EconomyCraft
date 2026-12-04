@@ -90,13 +90,6 @@ final class LegacyEnglish {
         return Component.literal("Selling is disabled.").withStyle(ChatFormatting.RED);
     }
 
-    static Component sellLimitBlocked(int limitBlocked, long remaining) {
-        return Component.literal(limitBlocked + " item" + (limitBlocked == 1 ? " was" : "s were") +
-                        " not sold: daily sell limit reached" +
-                        (remaining > 0 ? " (" + EconomyCraft.formatMoneyChat(remaining) + " left today)." : "."))
-                .withStyle(ChatFormatting.RED);
-    }
-
     static Component sellBalanceBlocked(int balanceBlocked) {
         return Component.literal(balanceBlocked + " item"
                         + (balanceBlocked == 1 ? " was" : "s were")

@@ -1,5 +1,6 @@
 package com.reazip.economycraft.sell;
 
+import com.reazip.economycraft.DailyReset;
 import com.reazip.economycraft.EconomyCraft;
 import com.reazip.economycraft.api.v1.Translator;
 import com.reazip.economycraft.util.MenuUiSupport;
@@ -30,11 +31,12 @@ public final class SellTexts {
                 .withStyle(ChatFormatting.GREEN);
     }
 
-    public static Component limitBlocked(Translator t, int blocked, long remaining) {
+    public static Component limitBlocked(Translator t, int blocked, long remaining, long resetMillis) {
+        String resetsIn = DailyReset.timeLeft(t, resetMillis);
         return (remaining > 0
-                ? t.plural("economycraft.sell.message.limit_blocked_remaining", blocked, blocked,
-                        EconomyCraft.formatMoneyChat(remaining))
-                : t.plural("economycraft.sell.message.limit_blocked", blocked, blocked))
+                ? t.plural("economycraft.sell.message.limit_blocked_left", blocked, blocked,
+                        EconomyCraft.formatMoneyChat(remaining), resetsIn)
+                : t.plural("economycraft.sell.message.limit_blocked_resets", blocked, blocked, resetsIn))
                 .withStyle(ChatFormatting.RED);
     }
 

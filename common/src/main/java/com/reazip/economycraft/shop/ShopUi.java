@@ -1,5 +1,6 @@
 package com.reazip.economycraft.shop;
 
+import com.reazip.economycraft.DailyReset;
 import com.reazip.economycraft.EconomyConfig;
 import com.reazip.economycraft.EconomyCraft;
 import com.reazip.economycraft.EconomyManager;
@@ -673,7 +674,8 @@ public final class ShopUi {
             if (EconomyConfig.get().selling.dailyLimit > 0 && total > remaining) {
                 EconomySounds.failure(viewer);
                 viewer.sendSystemMessage((remaining <= 0
-                        ? t.tr("economycraft.shop.error.daily_limit_reached")
+                        ? t.tr("economycraft.shop.error.daily_limit_resets",
+                                DailyReset.timeLeft(t, eco.millisUntilSellReset(viewer.getUUID())))
                         : t.tr("economycraft.shop.error.exceeds_daily_limit")).withStyle(ChatFormatting.RED));
                 return;
             }

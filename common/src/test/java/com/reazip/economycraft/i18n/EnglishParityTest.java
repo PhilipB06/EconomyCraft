@@ -103,7 +103,7 @@ class EnglishParityTest {
             "economycraft.autosell.item.remove",
             "economycraft.autosell.item.not_sellable",
             "economycraft.autosell.pick_title",
-            "economycraft.autosell.message.limit_reached",
+            "economycraft.autosell.message.limit_reached_resets",
             "economycraft.autosell.message.balance_full",
             "economycraft.autosell.message.disabled",
             "economycraft.autosell.command.open_failed",
@@ -129,7 +129,37 @@ class EnglishParityTest {
             "economycraft.admin.shop.category.delete.warning2",
             "economycraft.admin.shop.category.delete.warning3",
             "economycraft.orders.error.min_fill",
-            "economycraft.command.orders.error.price_too_low");
+            "economycraft.command.orders.error.price_too_low",
+            "economycraft.sell.message.limit_blocked_resets.one",
+            "economycraft.sell.message.limit_blocked_resets.other",
+            "economycraft.sell.message.limit_blocked_left.one",
+            "economycraft.sell.message.limit_blocked_left.other",
+            "economycraft.hub.sell_limit_left",
+            "economycraft.hub.daily.claimed",
+            "economycraft.hub.daily.come_back_in",
+            "economycraft.hub.daily.click_to_claim_every",
+            "economycraft.hub.daily.error.claimed_wait",
+            "economycraft.shop.error.daily_limit_resets",
+            "economycraft.command.daily.error.claimed_wait",
+            "economycraft.common.duration.hours_minutes",
+            "economycraft.common.duration.hours",
+            "economycraft.common.duration.minutes",
+            "economycraft.config.problem.time",
+            "economycraft.config.problem.time_zone",
+            "economycraft.admin.settings.daily_reset_mode.name",
+            "economycraft.admin.settings.daily_reset_mode.desc",
+            "economycraft.admin.settings.daily_reset_mode.time",
+            "economycraft.admin.settings.daily_reset_mode.cooldown",
+            "economycraft.admin.settings.daily_reset_time.name",
+            "economycraft.admin.settings.daily_reset_time.desc",
+            "economycraft.admin.settings.daily_reset_time.placeholder",
+            "economycraft.admin.settings.daily_reset_time_zone.name",
+            "economycraft.admin.settings.daily_reset_time_zone.desc",
+            "economycraft.admin.settings.daily_reset_time_zone.extra",
+            "economycraft.admin.settings.daily_reset_time_zone.placeholder",
+            "economycraft.admin.settings.time_zone.server",
+            "economycraft.admin.settings.daily_cooldown_hours.name",
+            "economycraft.admin.settings.daily_cooldown_hours.desc");
     private static final Set<String> EXERCISED = new TreeSet<>();
     private static Translator en;
 
@@ -264,10 +294,6 @@ class EnglishParityTest {
     @Order(1)
     void sellSummaryMessages() {
         for (int count : COUNTS) {
-            for (long amount : AMOUNTS) {
-                same("limit " + count + "/" + amount,
-                        LegacyEnglish.sellLimitBlocked(count, amount), SellTexts.limitBlocked(en, count, amount));
-            }
             same("balance blocked " + count, LegacyEnglish.sellBalanceBlocked(count), SellTexts.balanceBlocked(en, count));
         }
     }
@@ -279,6 +305,11 @@ class EnglishParityTest {
         assertEquals("Sold 5 items for $5", SellTexts.sold(en, null, 5, 5).getString());
         assertEquals("1 shulker box was not sold: it has unsellable contents.", SellTexts.shulkerBoxesKept(en, 1).getString());
         assertEquals("2 shulker boxes were not sold: they have unsellable contents.", SellTexts.shulkerBoxesKept(en, 2).getString());
+        long resetMillis = (2 * 60 + 14) * 60_000L;
+        assertEquals("1 item was not sold: daily sell limit reached, resets in 2h 14m.",
+                SellTexts.limitBlocked(en, 1, 0, resetMillis).getString());
+        assertEquals("3 items were not sold: daily sell limit reached ($1.000 left, resets in 2h 14m).",
+                SellTexts.limitBlocked(en, 3, 1000, resetMillis).getString());
     }
 
     @Test

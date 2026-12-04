@@ -96,7 +96,7 @@ public final class AdminSettingsUi {
         List<Setting> settings() {
             List<Setting> out = new ArrayList<>();
             for (Setting setting : Setting.values()) {
-                if (setting.category == this) out.add(setting);
+                if (setting.category == this && setting.visible()) out.add(setting);
             }
             return out;
         }
@@ -106,6 +106,10 @@ public final class AdminSettingsUi {
         STARTING_BALANCE(Category.ECONOMY, false),
         MAX_BALANCE(Category.ECONOMY, false),
         DAILY_REWARD(Category.ECONOMY, false),
+        DAILY_RESET_MODE(Category.ECONOMY, false),
+        DAILY_RESET_TIME(Category.ECONOMY, false),
+        DAILY_RESET_TIME_ZONE(Category.ECONOMY, true),
+        DAILY_COOLDOWN_HOURS(Category.ECONOMY, false),
         TAX_RATE(Category.ECONOMY, false),
         SEPARATOR(Category.DISPLAY, true),
         CURRENCY_SYMBOL(Category.DISPLAY, true),
@@ -148,6 +152,15 @@ public final class AdminSettingsUi {
             return "economycraft.admin.settings." + name().toLowerCase(Locale.ROOT) + "." + part;
         }
 
+        boolean visible() {
+            boolean cooldown = EconomyConfig.get().dailyReset.mode == EconomyConfig.DailyResetMode.COOLDOWN;
+            return switch (this) {
+                case DAILY_RESET_TIME, DAILY_RESET_TIME_ZONE -> !cooldown;
+                case DAILY_COOLDOWN_HOURS -> cooldown;
+                default -> true;
+            };
+        }
+
         Component label(Translator t) {
             return t.tr(key("name"));
         }
@@ -159,7 +172,7 @@ public final class AdminSettingsUi {
         Component extra(Translator t) {
             return switch (this) {
                 case SEPARATOR -> t.tr(key("extra"), t.string(AdminSettingsTexts.KEYWORD_SPACE));
-                case CURRENCY_SYMBOL, CURRENCY_NAME -> t.tr(key("extra"), t.string(AdminSettingsTexts.KEYWORD_NONE));
+                case CURRENCY_SYMBOL, CURRENCY_NAME, DAILY_RESET_TIME_ZONE -> t.tr(key("extra"), t.string(AdminSettingsTexts.KEYWORD_NONE));
                 default -> t.tr(key("extra"));
             };
         }
@@ -296,6 +309,13 @@ public final class AdminSettingsUi {
                 case STARTING_BALANCE -> valueItem(setting, Items.GOLD_INGOT, money(config.economy.startingBalance));
                 case MAX_BALANCE -> valueItem(setting, Items.GOLD_BLOCK, money(config.economy.maxBalance));
                 case DAILY_REWARD -> valueItem(setting, Items.CLOCK, money(config.economy.dailyReward));
+                case DAILY_RESET_MODE -> valueItem(setting, Items.DAYLIGHT_DETECTOR,
+                        AdminSettingsTexts.dailyResetModeValue(t, config.dailyReset.mode));
+                case DAILY_RESET_TIME -> valueItem(setting, Items.SUNFLOWER, Component.literal(config.dailyReset.time));
+                case DAILY_RESET_TIME_ZONE -> valueItem(setting, Items.COMPASS,
+                        AdminSettingsTexts.timeZoneValue(t, config.dailyReset.timeZone));
+                case DAILY_COOLDOWN_HOURS -> valueItem(setting, Items.REPEATER,
+                        Component.literal(AdminSettingsTexts.hours(t, config.dailyReset.cooldownHours)));
                 case DAILY_SELL_LIMIT -> valueItem(setting, Items.HOPPER, AdminSettingsTexts.dailyLimitValue(t, config.selling.dailyLimit));
                 case TAX_RATE -> valueItem(setting, Items.PAPER, Component.literal(AdminSettingsTexts.percent(config.economy.taxRate)));
                 case SEPARATOR -> valueItem(setting, Items.NAME_TAG, AdminSettingsTexts.separatorValue(t, config.display.balanceSeparator));
@@ -524,6 +544,43 @@ public final class AdminSettingsUi {
                         Items.GOLD_BLOCK, v -> EconomyConfig.get().economy.maxBalance = v);
                 case DAILY_REWARD -> editMoney(setting, config.economy.dailyReward, 0, Items.CLOCK,
                         v -> EconomyConfig.get().economy.dailyReward = v);
+                case DAILY_RESET_MODE -> {
+                    config.dailyReset.mode = config.dailyReset.mode == EconomyConfig.DailyResetMode.COOLDOWN
+                            ? EconomyConfig.DailyResetMode.TIME : EconomyConfig.DailyResetMode.COOLDOWN;
+                    save(viewer);
+                    open(viewer, eco, category);
+                }
+                case DAILY_RESET_TIME -> TextInputUi.open(viewer, setting.label(t), config.dailyReset.time, Items.SUNFLOWER,
+                        v -> TextInputUi.useLabel(t, v), t.tr("economycraft.admin.settings.daily_reset_time.placeholder"),
+                        (p, text) -> {
+                            EconomyConfig.TextProblem error = EconomyConfig.resetTimeIssue(text);
+                            if (error != null) {
+                                rejectText(p, setting, error);
+                            } else {
+                                EconomyConfig.get().dailyReset.time = EconomyConfig.formatResetTime(EconomyConfig.parseResetTime(text));
+                                save(p);
+                                EconomySounds.click(p);
+                            }
+                            open(p, eco, category);
+                        });
+                case DAILY_RESET_TIME_ZONE -> TextInputUi.open(viewer, setting.label(t), config.dailyReset.timeZone, Items.COMPASS,
+                        v -> TextInputUi.useLabel(t, v), t.tr("economycraft.admin.settings.daily_reset_time_zone.placeholder"),
+                        (p, text) -> {
+                            String value = AdminSettingsTexts.isKeyword(t, text, "none", AdminSettingsTexts.KEYWORD_NONE) ? "" : text.trim();
+                            EconomyConfig.TextProblem error = EconomyConfig.timeZoneIssue(value);
+                            if (error != null) {
+                                rejectText(p, setting, error);
+                            } else {
+                                EconomyConfig.get().dailyReset.timeZone = value.isEmpty() ? "" : EconomyConfig.resolveTimeZone(value).getId();
+                                save(p);
+                                EconomySounds.click(p);
+                            }
+                            open(p, eco, category);
+                        });
+                case DAILY_COOLDOWN_HOURS -> editWhole(setting, config.dailyReset.cooldownHours,
+                        EconomyConfig.MIN_DAILY_COOLDOWN_HOURS, new int[]{24, 6, 1},
+                        v -> AdminSettingsTexts.hours(t, v), Items.REPEATER,
+                        v -> EconomyConfig.get().dailyReset.cooldownHours = (int) v, false);
                 case DAILY_SELL_LIMIT -> NumberInputUi.openMoney(viewer, setting.label(t), new ItemStack(Items.HOPPER), setting.label(t),
                         config.selling.dailyLimit, 0, EconomyManager.maxBalance(),
                         t.string("economycraft.admin.settings.no_limit"), setting.extra(t),

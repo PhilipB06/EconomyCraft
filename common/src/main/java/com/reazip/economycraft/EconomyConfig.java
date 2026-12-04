@@ -14,7 +14,12 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.*;
+import java.time.LocalTime;
+import java.time.ZoneId;
+import java.util.Locale;
 import java.util.Map;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 public class EconomyConfig {
     private static final Logger LOGGER = LogUtils.getLogger();
@@ -24,6 +29,8 @@ public class EconomyConfig {
             .create();
 
     public Economy economy = new Economy();
+    @SerializedName("daily_reset")
+    public DailyReset dailyReset = new DailyReset();
     public Display display = new Display();
     public Language language = new Language();
     public Commands commands = new Commands();
@@ -46,6 +53,20 @@ public class EconomyConfig {
         public long dailyReward = 100;
         @SerializedName("tax_rate")
         public double taxRate = 0.1;
+    }
+
+    public static class DailyReset {
+        public DailyResetMode mode = DailyResetMode.TIME;
+        public String time = DEFAULT_RESET_TIME;
+        @SerializedName("time_zone")
+        public String timeZone = "";
+        @SerializedName("cooldown_hours")
+        public int cooldownHours = 24;
+    }
+
+    public enum DailyResetMode {
+        @SerializedName("time") TIME,
+        @SerializedName("cooldown") COOLDOWN
     }
 
     public static class Display {
@@ -140,6 +161,9 @@ public class EconomyConfig {
     public static final String DEFAULT_CURRENCY_SYMBOL = "$";
     public static final int MAX_CURRENCY_SYMBOL_LENGTH = 16;
     public static final int MAX_CURRENCY_NAME_LENGTH = 32;
+    public static final String DEFAULT_RESET_TIME = "00:00";
+    public static final int MIN_DAILY_COOLDOWN_HOURS = 1;
+    private static final Pattern RESET_TIME = Pattern.compile("(\\d{1,2})(?::(\\d{2}))?");
 
     private static final String[][] LEGACY_FLAT_KEYS = {
             {"startingBalance", "economy", "starting_balance"},
@@ -219,6 +243,7 @@ public class EconomyConfig {
             parsed.dynamicPrices.minActiveDays = clampNonNegative("dynamic_prices.min_active_days", parsed.dynamicPrices.minActiveDays);
             parsed.dynamicPrices.updateMinutes = clampDynamicPriceUpdateMinutes(parsed.dynamicPrices.updateMinutes);
             parsed.autosell.maxItems = clampAutosellItems(parsed.autosell.maxItems);
+            validateDailyReset(parsed.dailyReset);
             INSTANCE = parsed;
             normalizeDynamicPriceBounds();
         } catch (Exception e) {
@@ -228,6 +253,7 @@ public class EconomyConfig {
 
     private static void fillMissingSections(EconomyConfig config) {
         if (config.economy == null) config.economy = new Economy();
+        if (config.dailyReset == null) config.dailyReset = new DailyReset();
         if (config.display == null) config.display = new Display();
         if (config.language == null) config.language = new Language();
         if (config.language.defaultLanguage == null) config.language.defaultLanguage = "en_us";
@@ -368,6 +394,81 @@ public class EconomyConfig {
             return MIN_DYNAMIC_PRICE_UPDATE_MINUTES;
         }
         return minutes;
+    }
+
+    private static void validateDailyReset(DailyReset reset) {
+        if (reset.mode == null) {
+            LOGGER.warn("[EconomyCraft] daily_reset.mode must be \"time\" or \"cooldown\"; defaulting to \"time\".");
+            reset.mode = DailyResetMode.TIME;
+        }
+        LocalTime time = parseResetTime(reset.time);
+        if (time == null) {
+            LOGGER.warn("[EconomyCraft] daily_reset.time ({}) must be a time like 06:00; defaulting to {}.",
+                    reset.time, DEFAULT_RESET_TIME);
+            reset.time = DEFAULT_RESET_TIME;
+        } else {
+            reset.time = formatResetTime(time);
+        }
+        String zone = reset.timeZone == null ? "" : reset.timeZone.trim();
+        if (zone.isEmpty()) {
+            reset.timeZone = "";
+        } else {
+            ZoneId resolved = resolveTimeZone(zone);
+            if (resolved == null) {
+                LOGGER.warn("[EconomyCraft] daily_reset.time_zone ({}) is not a known time zone; using the server's time zone.", zone);
+                reset.timeZone = "";
+            } else {
+                reset.timeZone = resolved.getId();
+            }
+        }
+        if (reset.cooldownHours < MIN_DAILY_COOLDOWN_HOURS) {
+            LOGGER.warn("[EconomyCraft] daily_reset.cooldown_hours ({}) is below the minimum of {} hour(s); clamping to {}.",
+                    reset.cooldownHours, MIN_DAILY_COOLDOWN_HOURS, MIN_DAILY_COOLDOWN_HOURS);
+            reset.cooldownHours = MIN_DAILY_COOLDOWN_HOURS;
+        }
+    }
+
+    public static @Nullable LocalTime parseResetTime(@Nullable String text) {
+        if (text == null) return null;
+        Matcher matcher = RESET_TIME.matcher(text.trim());
+        if (!matcher.matches()) return null;
+        int hour = Integer.parseInt(matcher.group(1));
+        int minute = matcher.group(2) == null ? 0 : Integer.parseInt(matcher.group(2));
+        if (hour > 23 || minute > 59) return null;
+        return LocalTime.of(hour, minute);
+    }
+
+    public static String formatResetTime(LocalTime time) {
+        return String.format(Locale.ROOT, "%02d:%02d", time.getHour(), time.getMinute());
+    }
+
+    public static @Nullable ZoneId resolveTimeZone(@Nullable String text) {
+        if (text == null || text.isBlank()) return null;
+        String trimmed = text.trim();
+        try {
+            return ZoneId.of(trimmed);
+        } catch (Exception ignored) {
+        }
+        for (String id : ZoneId.getAvailableZoneIds()) {
+            if (id.equalsIgnoreCase(trimmed)) return ZoneId.of(id);
+        }
+        try {
+            return ZoneId.of(trimmed.toUpperCase(Locale.ROOT));
+        } catch (Exception ignored) {
+            return null;
+        }
+    }
+
+    public static @Nullable TextProblem resetTimeIssue(String text) {
+        return parseResetTime(text) == null
+                ? new TextProblem("economycraft.config.problem.time", "must be a time like 06:00")
+                : null;
+    }
+
+    public static @Nullable TextProblem timeZoneIssue(String text) {
+        return text.isBlank() || resolveTimeZone(text) != null
+                ? null
+                : new TextProblem("economycraft.config.problem.time_zone", "is not a known time zone, e.g. UTC or Europe/Berlin");
     }
 
     private static int clampAutosellItems(int items) {

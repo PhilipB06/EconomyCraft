@@ -5,6 +5,12 @@
     "daily_reward": 100,
     "tax_rate": 0.1
   },
+  "daily_reset": {
+    "mode": "time",
+    "time": "00:00",
+    "time_zone": "",
+    "cooldown_hours": 24
+  },
   "display": {
     "balance_separator": ".",
     "currency_symbol": "$",

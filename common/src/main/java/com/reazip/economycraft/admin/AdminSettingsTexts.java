@@ -8,6 +8,8 @@ import com.reazip.economycraft.util.NumberInputUi;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
 
+import java.time.ZoneId;
+
 public final class AdminSettingsTexts {
     private AdminSettingsTexts() {}
 
@@ -44,6 +46,18 @@ public final class AdminSettingsTexts {
 
     public static Component dailyLimitValue(Translator t, long limit) {
         return limit <= 0 ? t.tr("economycraft.admin.settings.no_limit") : Component.literal(EconomyCraft.formatMoney(limit));
+    }
+
+    public static Component dailyResetModeValue(Translator t, EconomyConfig.DailyResetMode mode) {
+        return t.tr(mode == EconomyConfig.DailyResetMode.COOLDOWN
+                ? "economycraft.admin.settings.daily_reset_mode.cooldown"
+                : "economycraft.admin.settings.daily_reset_mode.time");
+    }
+
+    public static Component timeZoneValue(Translator t, String zone) {
+        return zone.isEmpty()
+                ? t.tr("economycraft.admin.settings.time_zone.server", ZoneId.systemDefault().getId())
+                : Component.literal(zone);
     }
 
     public static String percent(double factor) {

@@ -926,14 +926,15 @@ public final class EconomyCommands {
     private static int daily(ServerPlayer player, CommandSourceStack source) {
         Translator t = Translations.of(source);
         EconomyManager manager = EconomyCraft.getManager(source.getServer());
-        boolean alreadyClaimed = manager.hasClaimedDailyToday(player.getUUID());
+        boolean alreadyClaimed = manager.hasClaimedDaily(player.getUUID());
         if (manager.claimDaily(player.getUUID())) {
             EconomySounds.dailyReward(player);
             ChatCompat.sendPopup(player, t.tr("economycraft.daily.claimed",
                     EconomyCraft.formatMoneyChat(EconomyConfig.get().economy.dailyReward)).withStyle(ChatFormatting.GREEN));
         } else if (alreadyClaimed) {
             EconomySounds.failure(player);
-            source.sendFailure(t.tr("economycraft.command.daily.error.already_claimed").withStyle(ChatFormatting.RED));
+            source.sendFailure(t.tr("economycraft.command.daily.error.claimed_wait",
+                    DailyReset.timeLeft(t, manager.millisUntilDaily(player.getUUID()))).withStyle(ChatFormatting.RED));
         } else {
             EconomySounds.failure(player);
             source.sendFailure(t.tr("economycraft.command.daily.error.max_balance")

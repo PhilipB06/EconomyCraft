@@ -2,6 +2,7 @@ package com.reazip.economycraft;
 
 import com.google.gson.Gson;
 import com.google.gson.JsonParseException;
+import com.google.gson.annotations.SerializedName;
 import com.google.gson.reflect.TypeToken;
 import com.mojang.logging.LogUtils;
 import com.reazip.economycraft.api.v1.BalanceChangeEvent;
@@ -46,7 +47,6 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 import java.util.function.ToLongFunction;
-import java.time.LocalDate;
 
 public class EconomyManager {
     private static final Logger LOGGER = LogUtils.getLogger();
@@ -433,6 +433,7 @@ public class EconomyManager {
 
     private void loadDaily() {
         UuidLongMapStore.load(dailyFile, lastDaily);
+        lastDaily.replaceAll((id, value) -> DailyReset.fromLegacyDay(value));
     }
 
     private void loadStats() {
@@ -477,7 +478,13 @@ public class EconomyManager {
             try {
                 String json = Files.readString(dailySellFile);
                 Map<UUID, DailySellData> map = GSON.fromJson(json, DAILY_SELL_TYPE);
-                if (map != null) dailySells.putAll(map);
+                if (map != null) {
+                    map.forEach((id, data) -> {
+                        if (id != null && data != null) {
+                            dailySells.put(id, new DailySellData(DailyReset.fromLegacyDay(data.start()), data.amount()));
+                        }
+                    });
+                }
             } catch (IOException ex) {
                 LOGGER.error("[EconomyCraft] Failed to load {}", dailySellFile, ex);
             } catch (JsonParseException ex) {
@@ -800,29 +807,33 @@ public class EconomyManager {
     }
 
     public boolean claimDaily(UUID player) {
-        long today = LocalDate.now().toEpochDay();
-        long last = lastDaily.getOrDefault(player, -1L);
-        if (last == today) return false;
+        long now = System.currentTimeMillis();
+        if (!DailyReset.current().claimAvailable(lastDaily.getOrDefault(player, -1L), now)) return false;
         BalanceMutationResult result = addMoney(player, EconomyConfig.get().economy.dailyReward, EconomySources.DAILY_REWARD);
         if (!result.successful()) return false;
-        lastDaily.put(player, today);
+        lastDaily.put(player, now);
         save();
         return true;
     }
 
-    public boolean hasClaimedDailyToday(UUID player) {
-        return lastDaily.getOrDefault(player, -1L) == LocalDate.now().toEpochDay();
+    public boolean hasClaimedDaily(UUID player) {
+        return !DailyReset.current().claimAvailable(lastDaily.getOrDefault(player, -1L), System.currentTimeMillis());
+    }
+
+    public long millisUntilDaily(UUID player) {
+        long now = System.currentTimeMillis();
+        return Math.max(0, DailyReset.current().nextClaimAt(lastDaily.getOrDefault(player, -1L), now) - now);
     }
 
     public void recordDailySell(UUID player, long saleAmount) {
         long limit = EconomyConfig.get().selling.dailyLimit;
         if (limit <= 0) return;
 
-        DailySellData data = getOrCreateTodaySellData(player);
+        DailySellData data = currentSellWindow(player);
         long newTotal = data.amount() + saleAmount;
         if (newTotal > limit) return;
 
-        dailySells.put(player, new DailySellData(data.day(), newTotal));
+        dailySells.put(player, new DailySellData(data.start(), newTotal));
         save();
     }
 
@@ -831,15 +842,21 @@ public class EconomyManager {
         if (limit <= 0) return Long.MAX_VALUE;
 
         DailySellData data = dailySells.get(player);
-        long sold = data != null && data.day() == LocalDate.now().toEpochDay() ? data.amount() : 0;
+        long sold = data != null && DailyReset.current().windowActive(data.start(), System.currentTimeMillis()) ? data.amount() : 0;
         return Math.max(0, limit - sold);
     }
 
-    private DailySellData getOrCreateTodaySellData(UUID player) {
-        long today = LocalDate.now().toEpochDay();
+    public long millisUntilSellReset(UUID player) {
+        long now = System.currentTimeMillis();
         DailySellData data = dailySells.get(player);
-        if (data == null || data.day() != today) {
-            data = new DailySellData(today, 0L);
+        return Math.max(0, DailyReset.current().windowResetsAt(data == null ? -1L : data.start(), now) - now);
+    }
+
+    private DailySellData currentSellWindow(UUID player) {
+        long now = System.currentTimeMillis();
+        DailySellData data = dailySells.get(player);
+        if (data == null || !DailyReset.current().windowActive(data.start(), now)) {
+            data = new DailySellData(now, 0L);
             dailySells.put(player, data);
         }
         return data;
@@ -851,7 +868,7 @@ public class EconomyManager {
         }
     }
 
-    private record DailySellData(long day, long amount) {}
+    private record DailySellData(@SerializedName(value = "start", alternate = "day") long start, long amount) {}
 
     private record PlayerStats(long earned, long spent, long sold, long bought) {}
 }

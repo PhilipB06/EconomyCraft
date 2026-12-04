@@ -14,7 +14,7 @@ A server-side economy for Fabric and NeoForge.
 | **Auction House** | Buy items other players have listed, or list your own.                                                                   |
 | **Sell Items**    | Drop items in, check the total, confirm. Unpriced items can't be sold. Damaged items sell for less, enchanted for more.  |
 | **Orders**        | Request an item, amount and price. Other players fill the order, also in parts, and get paid.                            |
-| **Daily Reward**  | Claims the daily payout, once per day.                                                                                   |
+| **Daily Reward**  | Claims the daily payout, then shows the time until the next one.                                                         |
 | **Pay a Player**  | Send money to another player.                                                                                            |
 | **Leaderboards**  | Top Balances, Earners, Spenders, Sellers, Buyers and Traders.                                                            |
 | **Item Value**    | The buy and sell price of any item.                                                                                      |
@@ -127,6 +127,10 @@ On a server they are in `config/economycraft/`, in singleplayer in `saves/<world
 | `economy.max_balance`              | `1000000000000000000` | Most money one player can hold, from `1` up to `$1Qi`.                                                   |
 | `economy.daily_reward`             | `100`                 | Money given by the daily reward.                                                                         |
 | `economy.tax_rate`                 | `0.1`                 | Tax on auctions and orders, as a decimal (`0.1` = 10%).                                                  |
+| `daily_reset.mode`                 | `"time"`              | When the daily reward and sell limit reset: `"time"` at a set time, `"cooldown"` after a cooldown.       |
+| `daily_reset.time`                 | `"00:00"`             | Reset time for `"time"`, e.g. `"06:00"`.                                                                 |
+| `daily_reset.time_zone`            | `""`                  | Time zone of the reset time, e.g. `"UTC"` or `"Europe/Berlin"`. `""` uses the server's.                  |
+| `daily_reset.cooldown_hours`       | `24`                  | Hours for `"cooldown"`, counted from the claim or the first sale. Minimum `1`.                           |
 | `display.balance_separator`        | `"."`                 | Thousands separator, e.g. `","` gives `$1,000`.                                                          |
 | `display.currency_symbol`          | `"$"`                 | Symbol shown with every amount, up to 16 characters. `""` for none.                                      |
 | `display.currency_symbol_position` | `"prefix"`            | `"prefix"` gives `$100`, `"suffix"` gives `100$`.                                                        |

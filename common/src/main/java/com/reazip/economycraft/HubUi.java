@@ -159,6 +159,14 @@ public final class HubUi {
             render();
         }
 
+        private Component dailyClaimHint(EconomyConfig config) {
+            if (config.dailyReset.mode != EconomyConfig.DailyResetMode.COOLDOWN) {
+                return t.tr("economycraft.hub.daily.click_to_claim");
+            }
+            int hours = DailyReset.current().cooldownHours();
+            return t.tr("economycraft.hub.daily.click_to_claim_every", t.pluralString("economycraft.common.hours", hours, hours));
+        }
+
         private void render() {
             container.clearContent();
             EconomyConfig config = EconomyConfig.get();
@@ -190,7 +198,7 @@ public final class HubUi {
             }
 
             if (EconomyPermissions.checkCommand(viewer, Nodes.COMMAND_DAILY)) {
-                boolean claimed = eco.hasClaimedDailyToday(viewer.getUUID());
+                boolean claimed = eco.hasClaimedDaily(viewer.getUUID());
                 container.setItem(DAILY, MenuUiSupport.button(Items.CLOCK, t.tr("economycraft.hub.daily.name"),
                         claimed ? ChatFormatting.GRAY : ChatFormatting.GOLD,
                         MenuUiSupport.labeledValue(t, t.tr("economycraft.common.amount"), EconomyCraft.formatMoney(config.economy.dailyReward),
@@ -198,7 +206,9 @@ public final class HubUi {
                         claimed
                                 ? MenuUiSupport.line(t.tr("economycraft.hub.daily.claimed"), ChatFormatting.RED)
                                 : MenuUiSupport.line(t.tr("economycraft.hub.daily.ready"), ChatFormatting.GREEN),
-                        MenuUiSupport.hint(claimed ? t.tr("economycraft.hub.daily.come_back") : t.tr("economycraft.hub.daily.click_to_claim"))));
+                        MenuUiSupport.hint(claimed
+                                ? t.tr("economycraft.hub.daily.come_back_in", DailyReset.timeLeft(t, eco.millisUntilDaily(viewer.getUUID())))
+                                : dailyClaimHint(config))));
             }
 
             if (EconomyPermissions.checkCommand(viewer, Nodes.COMMAND_PAY)) {
@@ -309,14 +319,14 @@ public final class HubUi {
                 }
                 case DAILY -> {
                     if (EconomyPermissions.checkCommand(viewer, Nodes.COMMAND_DAILY)) {
-                        boolean alreadyClaimed = eco.hasClaimedDailyToday(viewer.getUUID());
+                        boolean alreadyClaimed = eco.hasClaimedDaily(viewer.getUUID());
                         if (eco.claimDaily(viewer.getUUID())) {
                             EconomySounds.dailyReward(viewer);
                             ChatCompat.sendPopup(viewer, t.tr("economycraft.daily.claimed", EconomyCraft.formatMoneyChat(config.economy.dailyReward)).withStyle(ChatFormatting.GREEN));
                         } else if (alreadyClaimed) {
                             EconomySounds.failure(viewer);
-                            viewer.sendSystemMessage(MenuUiSupport.line(t.tr("economycraft.hub.daily.error.already_claimed"),
-                                    ChatFormatting.RED));
+                            viewer.sendSystemMessage(MenuUiSupport.line(t.tr("economycraft.hub.daily.error.claimed_wait",
+                                    DailyReset.timeLeft(t, eco.millisUntilDaily(viewer.getUUID()))), ChatFormatting.RED));
                         } else {
                             EconomySounds.failure(viewer);
                             viewer.sendSystemMessage(MenuUiSupport.line(

@@ -338,7 +338,8 @@ public final class SellUi {
 
             if (totals.limitBlocked > 0) {
                 long remaining = manager.getDailySellRemaining(player.getUUID());
-                player.sendSystemMessage(SellTexts.limitBlocked(t, totals.limitBlocked, remaining));
+                player.sendSystemMessage(SellTexts.limitBlocked(t, totals.limitBlocked, remaining,
+                        manager.millisUntilSellReset(player.getUUID())));
             }
 
             if (totals.balanceBlocked > 0) {

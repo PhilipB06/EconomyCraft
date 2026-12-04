@@ -250,7 +250,7 @@ public final class AutosellManager {
                 }
             }
         }
-        report(player, sale);
+        report(player, eco, sale);
     }
 
     private void sellStack(ServerPlayer player, EconomyManager eco, ItemStack stack, int amount, long unitSell, Sale sale) {
@@ -292,7 +292,7 @@ public final class AutosellManager {
 
     }
 
-    private void report(ServerPlayer player, Sale sale) {
+    private void report(ServerPlayer player, EconomyManager eco, Sale sale) {
         UUID id = player.getUUID();
         Translator t = Translations.of(player);
         int sold = sale.summary.count();
@@ -304,7 +304,7 @@ public final class AutosellManager {
             if (sold > 0) limitNotified.remove(id);
         } else if (limitNotified.add(id)) {
             EconomySounds.failure(player);
-            player.sendSystemMessage(AutosellTexts.limitReached(t));
+            player.sendSystemMessage(AutosellTexts.limitReached(t, eco.millisUntilSellReset(id)));
         }
 
         if (!sale.balanceBlocked) {
