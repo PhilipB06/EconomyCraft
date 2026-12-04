@@ -62,6 +62,7 @@ public final class SellUi {
         private final Translator t;
         private final EconomyManager manager;
         private final PriceRegistry prices;
+        private final SellSettings settings;
         private final SimpleContainer depositContainer = new SimpleContainer(DEPOSIT_SLOTS);
         private final SimpleContainer navContainer = new SimpleContainer(9);
         private ShulkerSellMode shulkerMode = ShulkerSellMode.DISALLOW;
@@ -72,6 +73,7 @@ public final class SellUi {
             this.t = Translations.of(viewer);
             this.manager = manager;
             this.prices = manager.getPrices();
+            this.settings = manager.getSellSettings();
 
             for (Slot slot : MenuUiSupport.openGridSlots(depositContainer, DEPOSIT_SLOTS, this::isDepositAcceptable)) {
                 this.addSlot(slot);
@@ -180,10 +182,11 @@ public final class SellUi {
             navContainer.clearContent();
             navContainer.setItem(NAV_BALANCE, MenuUiSupport.createSellingBalanceItem(viewer));
 
+            boolean sellOnClose = sellsOnClose();
             navContainer.setItem(NAV_HELP, MenuUiSupport.button(Items.BOOK, t.tr("economycraft.sell.help.name"), ChatFormatting.YELLOW,
                     MenuUiSupport.hint(t.tr("economycraft.sell.help.line1")),
-                    MenuUiSupport.hint(t.tr("economycraft.sell.help.line2")),
-                    MenuUiSupport.hint(t.tr("economycraft.sell.help.line3"))));
+                    MenuUiSupport.hint(t.tr(sellOnClose ? "economycraft.sell.help.closing_sells" : "economycraft.sell.help.line2")),
+                    MenuUiSupport.hint(t.tr(sellOnClose ? "economycraft.sell.help.unsold_back" : "economycraft.sell.help.line3"))));
 
             navContainer.setItem(NAV_FILL, MenuUiSupport.button(Items.HOPPER, t.tr("economycraft.sell.fill.name"),
                     ChatFormatting.AQUA, MenuUiSupport.hint(t.tr("economycraft.sell.fill.desc"))));
@@ -199,6 +202,14 @@ public final class SellUi {
                 navContainer.setItem(NAV_AUTOSELL, AutosellUi.sellPageButton(t, manager, viewer));
             }
 
+            navContainer.setItem(sellOnCloseSlot(), MenuUiSupport.button(Items.LEVER, t.tr("economycraft.sell.on_close.name"),
+                    sellOnClose ? ChatFormatting.GREEN : ChatFormatting.RED,
+                    MenuUiSupport.hint(t.tr("economycraft.sell.on_close.desc")),
+                    MenuUiSupport.labeledValue(t, t.tr("economycraft.common.now"),
+                            t.tr(sellOnClose ? "economycraft.common.on" : "economycraft.common.off"), MenuUiSupport.LABEL_PRIMARY_COLOR),
+                    MenuUiSupport.labeledValue(t, t.tr("economycraft.common.click"),
+                            t.tr(sellOnClose ? "economycraft.common.turn_off" : "economycraft.common.turn_on"), MenuUiSupport.LABEL_SECONDARY_COLOR)));
+
             navContainer.setItem(NAV_MENU, MenuUiSupport.mainMenuButton(t));
 
             SellPreview preview = previewTotals();
@@ -208,6 +219,19 @@ public final class SellUi {
                     MenuUiSupport.labeledValue(t, t.tr("economycraft.sell.confirm.total"), EconomyCraft.formatMoney(preview.total()), MenuUiSupport.LABEL_PRIMARY_COLOR)));
 
             MenuUiSupport.fillFooter(navContainer);
+        }
+
+        private boolean sellsOnClose() {
+            return settings.sellsOnClose(viewer.getUUID());
+        }
+
+        private static int sellOnCloseSlot() {
+            return AutosellManager.isAvailable() ? NAV_AUTOSELL + 1 : NAV_AUTOSELL;
+        }
+
+        private void toggleSellOnClose() {
+            settings.setSellOnClose(viewer.getUUID(), !sellsOnClose());
+            renderNavRow();
         }
 
         private boolean isDepositAcceptable(ItemStack stack) {
@@ -302,6 +326,11 @@ public final class SellUi {
         }
 
         private void performSale(ServerPlayer player) {
+            sellDeposit(player);
+            renderNavRow();
+        }
+
+        private void sellDeposit(ServerPlayer player) {
             if (!EconomyConfig.get().selling.enabled) {
                 EconomySounds.failure(player);
                 player.sendSystemMessage(SellTexts.disabled(t));
@@ -353,8 +382,6 @@ public final class SellUi {
             if (totalSold == 0) {
                 EconomySounds.failure(player);
             }
-
-            renderNavRow();
         }
 
         @Override
@@ -366,6 +393,9 @@ public final class SellUi {
                         performSale((ServerPlayer) player);
                     } else if (navSlot == NAV_FILL) {
                         fillFromInventory(player);
+                    } else if (navSlot == sellOnCloseSlot()) {
+                        EconomySounds.click((ServerPlayer) player);
+                        toggleSellOnClose();
                     } else if (navSlot == NAV_SHULKER) {
                         EconomySounds.click((ServerPlayer) player);
                         cycleShulkerMode();
@@ -405,6 +435,10 @@ public final class SellUi {
         @Override
         public void removed(Player player) {
             super.removed(player);
+            if (player instanceof ServerPlayer sp && sellsOnClose() && !depositContainer.isEmpty()
+                    && manager.getServer().isRunning()) {
+                sellDeposit(sp);
+            }
             clearContainer(player, depositContainer);
         }
 

@@ -159,7 +159,11 @@ class EnglishParityTest {
             "economycraft.admin.settings.daily_reset_time_zone.placeholder",
             "economycraft.admin.settings.time_zone.server",
             "economycraft.admin.settings.daily_cooldown_hours.name",
-            "economycraft.admin.settings.daily_cooldown_hours.desc");
+            "economycraft.admin.settings.daily_cooldown_hours.desc",
+            "economycraft.sell.help.closing_sells",
+            "economycraft.sell.help.unsold_back",
+            "economycraft.sell.on_close.name",
+            "economycraft.sell.on_close.desc");
     private static final Set<String> EXERCISED = new TreeSet<>();
     private static Translator en;
 

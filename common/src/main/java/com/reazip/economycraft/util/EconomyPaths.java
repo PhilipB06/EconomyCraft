@@ -37,7 +37,8 @@ public final class EconomyPaths {
             "orders.json",
             "notifications.json",
             "player_activity.json",
-            "autosell.json"
+            "autosell.json",
+            "sell_settings.json"
     );
 
     public static Path configDir(MinecraftServer server) {
