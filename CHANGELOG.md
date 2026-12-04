@@ -5,6 +5,7 @@
 - Added autosell: chosen items are sold as soon as you pick them up (`/autosell` or the Sell menu).
 - The daily reward and sell limit can reset at a set time, in any time zone, or after a cooldown.
 - Sell menu: "Sell on close" toggle sells the items when you close the menu.
+- Deliveries: "Drop all" button drops every waiting item on the ground.
 
 ### Improvements
 - Success messages now show above the hotbar instead of in chat.

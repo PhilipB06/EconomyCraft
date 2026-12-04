@@ -28,6 +28,7 @@ import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.SimpleContainer;
+import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.Slot;
@@ -560,6 +561,10 @@ public final class OrdersUi {
 
             container.setItem(navRowStart, MenuUiSupport.createBalanceItem(viewer));
             container.setItem(navRowStart + 4, MenuUiSupport.pageIndicator(t, page, totalPages));
+            if (!items.isEmpty()) {
+                container.setItem(navRowStart + 7, MenuUiSupport.button(Items.DROPPER, t.tr("economycraft.orders.claims.drop_all.name"),
+                        ChatFormatting.AQUA, MenuUiSupport.hint(t.tr("economycraft.orders.claims.drop_all.desc"))));
+            }
             container.setItem(navRowStart + 8, MenuUiSupport.mainMenuButton(t));
 
             MenuUiSupport.fillFooter(container);
@@ -603,6 +608,22 @@ public final class OrdersUi {
             return taken;
         }
 
+        private void dropAll() {
+            int dropped = 0;
+            for (ItemStack stack : eco.getDeliveries().takeAll(viewer.getUUID())) {
+                dropped += stack.getCount();
+                ItemEntity entity = new ItemEntity(viewer.level(), viewer.getX(), viewer.getY(), viewer.getZ(), stack);
+                entity.setPickUpDelay(40);
+                entity.setThrower(viewer);
+                viewer.level().addFreshEntity(entity);
+            }
+            if (dropped > 0) {
+                EconomySounds.click(viewer);
+                ChatCompat.sendPopup(viewer, OrdersTexts.droppedDeliveries(t, dropped));
+            }
+            refresh();
+        }
+
         @Override
         protected boolean onClick(int slot, int dragType, ClickKind kind, Player player) {
             if (slot < 0 || slot >= rows * 9) return false;
@@ -627,6 +648,10 @@ public final class OrdersUi {
             if (kind != ClickKind.PICKUP && kind != ClickKind.QUICK_MOVE) return true;
             if (slot == navRowStart + 3 && page > 0) { EconomySounds.page(viewer); page--; render(); return true; }
             if (slot == navRowStart + 5 && (page + 1) * itemsPerPage < items.size()) { EconomySounds.page(viewer); page++; render(); return true; }
+            if (slot == navRowStart + 7 && !items.isEmpty()) {
+                dropAll();
+                return true;
+            }
             if (slot == navRowStart + 8) {
                 EconomySounds.click(viewer);
                 MenuUiSupport.close(viewer);

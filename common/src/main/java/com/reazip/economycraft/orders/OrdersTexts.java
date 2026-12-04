@@ -18,6 +18,10 @@ public final class OrdersTexts {
                 .withStyle(ChatFormatting.GREEN);
     }
 
+    public static Component droppedDeliveries(Translator t, int count) {
+        return t.plural("economycraft.orders.claims.dropped", count, count).withStyle(ChatFormatting.GREEN);
+    }
+
     public static String expiredKey(long refund) {
         return refund > 0 ? "economycraft.orders.notify.expired_refunded" : "economycraft.orders.notify.expired";
     }

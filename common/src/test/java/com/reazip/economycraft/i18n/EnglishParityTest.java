@@ -163,7 +163,11 @@ class EnglishParityTest {
             "economycraft.sell.help.closing_sells",
             "economycraft.sell.help.unsold_back",
             "economycraft.sell.on_close.name",
-            "economycraft.sell.on_close.desc");
+            "economycraft.sell.on_close.desc",
+            "economycraft.orders.claims.drop_all.name",
+            "economycraft.orders.claims.drop_all.desc",
+            "economycraft.orders.claims.dropped.one",
+            "economycraft.orders.claims.dropped.other");
     private static final Set<String> EXERCISED = new TreeSet<>();
     private static Translator en;
 
@@ -314,6 +318,13 @@ class EnglishParityTest {
                 SellTexts.limitBlocked(en, 1, 0, resetMillis).getString());
         assertEquals("3 items were not sold: daily sell limit reached ($1.000 left, resets in 2h 14m).",
                 SellTexts.limitBlocked(en, 3, 1000, resetMillis).getString());
+    }
+
+    @Test
+    @Order(1)
+    void droppedDeliveriesWording() {
+        assertEquals("Dropped 1 item", OrdersTexts.droppedDeliveries(en, 1).getString());
+        assertEquals("Dropped 64 items", OrdersTexts.droppedDeliveries(en, 64).getString());
     }
 
     @Test

@@ -18,7 +18,7 @@ A server-side economy for Fabric and NeoForge.
 | **Pay a Player**  | Send money to another player.                                                                                            |
 | **Leaderboards**  | Top Balances, Earners, Spenders, Sellers, Buyers and Traders.                                                            |
 | **Item Value**    | The buy and sell price of any item.                                                                                      |
-| **Deliveries**    | Items that couldn't be delivered directly (full inventory/completed while offline).                                      |
+| **Deliveries**    | Items that couldn't be delivered directly (full inventory/completed while offline). Claim one or drop all.               |
 | **Transactions**  | Your recent balance history.                                                                                             |
 
 Each screen also has a command: `/bal`, `/pay`, `/daily`, `/shop`, `/ah`, `/auction`, `/sell`, `/autosell`, `/worth`, `/orders`, `/deliveries`, `/transactions`.

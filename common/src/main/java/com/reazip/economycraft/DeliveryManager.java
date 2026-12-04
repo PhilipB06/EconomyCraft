@@ -62,7 +62,14 @@ public final class DeliveryManager {
     }
 
     public void removeAll(UUID player) {
-        if (deliveries.remove(player) != null) save();
+        takeAll(player);
+    }
+
+    public List<ItemStack> takeAll(UUID player) {
+        List<ItemStack> list = deliveries.remove(player);
+        if (list == null) return List.of();
+        save();
+        return list;
     }
 
     public boolean hasDeliveries(UUID player) {
