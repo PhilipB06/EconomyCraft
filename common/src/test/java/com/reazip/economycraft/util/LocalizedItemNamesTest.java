@@ -82,4 +82,14 @@ class LocalizedItemNamesTest {
         System.out.println("[item-names] " + version + " de_de: " + names.size() + " entries, diamond = "
                 + names.get("item.minecraft.diamond") + ", sharpness = " + names.get("enchantment.minecraft.sharpness"));
     }
+
+    @Test
+    void onlyPlainLanguageCodesAreAccepted() {
+        for (String code : new String[]{"de_de", "zh_tw", "lzh", "enws", "nds_de", "qya_aa"}) {
+            assertTrue(LocalizedItemNames.isLanguageCode(code), code);
+        }
+        for (String code : new String[]{"", "/data/ops", "../../ops", "c:/x", "de_de/..", "de.de", "a"}) {
+            assertFalse(LocalizedItemNames.isLanguageCode(code), code);
+        }
+    }
 }

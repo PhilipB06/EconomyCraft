@@ -66,6 +66,7 @@ public final class SellUi {
         private final SimpleContainer depositContainer = new SimpleContainer(DEPOSIT_SLOTS);
         private final SimpleContainer navContainer = new SimpleContainer(9);
         private ShulkerSellMode shulkerMode = ShulkerSellMode.DISALLOW;
+        private boolean navigating;
 
         SellMenu(int id, Inventory inv, ServerPlayer viewer, EconomyManager manager) {
             super(MenuType.GENERIC_9x6, id);
@@ -401,9 +402,11 @@ public final class SellUi {
                         cycleShulkerMode();
                     } else if (navSlot == NAV_AUTOSELL && AutosellManager.isAvailable()) {
                         EconomySounds.click((ServerPlayer) player);
+                        navigating = true;
                         AutosellUi.open((ServerPlayer) player, manager, true);
                     } else if (navSlot == NAV_MENU) {
                         EconomySounds.click((ServerPlayer) player);
+                        navigating = true;
                         MenuUiSupport.close((ServerPlayer) player);
                         HubUi.open((ServerPlayer) player);
                     }
@@ -435,7 +438,7 @@ public final class SellUi {
         @Override
         public void removed(Player player) {
             super.removed(player);
-            if (player instanceof ServerPlayer sp && sellsOnClose() && !depositContainer.isEmpty()
+            if (player instanceof ServerPlayer sp && !navigating && sellsOnClose() && !depositContainer.isEmpty()
                     && manager.getServer().isRunning()) {
                 sellDeposit(sp);
             }

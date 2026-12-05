@@ -54,6 +54,8 @@ public final class LocalizedItemNames {
     private static final long RETRY_AFTER_MILLIS = Duration.ofMinutes(10).toMillis();
     private static final Pattern FORMAT = Pattern.compile("%(?:(\\d+)\\$)?([A-Za-z%]|$)");
 
+    private static final Pattern LANGUAGE_CODE = Pattern.compile("[a-z]{2,8}(?:_[a-z0-9]{2,8})?");
+
     private static final Map<String, Loading> LOADED = new ConcurrentHashMap<>();
     private static final Set<String> WARNED = ConcurrentHashMap.newKeySet();
     private static final ExecutorService EXECUTOR = Executors.newSingleThreadExecutor(task -> {
@@ -98,7 +100,7 @@ public final class LocalizedItemNames {
 
     static @Nullable Map<String, String> names(String language) {
         Settings current = settings;
-        if (current == null || language.isEmpty() || language.equals("en_us")) return null;
+        if (current == null || !isLanguageCode(language) || language.equals("en_us")) return null;
 
         long now = System.currentTimeMillis();
         Loading loading = LOADED.compute(language, (key, existing) -> {
@@ -110,6 +112,10 @@ public final class LocalizedItemNames {
         });
         Result result = loading.future().getNow(null);
         return result == null || result.names().isEmpty() ? null : result.names();
+    }
+
+    static boolean isLanguageCode(String language) {
+        return language != null && LANGUAGE_CODE.matcher(language).matches();
     }
 
     private static Result load(Settings settings, String language) {

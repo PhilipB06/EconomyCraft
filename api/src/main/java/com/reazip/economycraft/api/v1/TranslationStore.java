@@ -7,6 +7,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.regex.Pattern;
 
 final class TranslationStore {
     static final TranslationStore EMPTY =
@@ -41,6 +42,8 @@ final class TranslationStore {
             Map.entry("szl", "pl_pl"),
             Map.entry("rpr", "ru_ru")
     );
+
+    private static final Pattern LANGUAGE_CODE = Pattern.compile("[a-z]{2,8}(?:_[a-z0-9]{2,8})?");
 
     private final Map<String, Map<String, String>> languages;
     private final String defaultLanguage;
@@ -85,6 +88,7 @@ final class TranslationStore {
     String resolve(String raw) {
         String code = normalize(raw);
         if (code.isEmpty()) return defaultLanguage;
+        if (!LANGUAGE_CODE.matcher(code).matches()) return defaultLanguage;
         return resolved.computeIfAbsent(code, this::resolveUncached);
     }
 
